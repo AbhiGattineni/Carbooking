@@ -1,0 +1,228 @@
+import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { FiCreditCard, FiCalendar, FiClock, FiArrowLeft, FiShield } from 'react-icons/fi';
+import { Card, Button, Loading } from '../components/common';
+
+const Payment = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [bookingData, setBookingData] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('phonepe');
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  useEffect(() => {
+    if (!location.state) {
+      navigate('/');
+      return;
+    }
+    setBookingData(location.state);
+  }, [location, navigate]);
+
+  const handlePayment = async () => {
+    setIsProcessing(true);
+    setTimeout(() => {
+      navigate('/success', { state: bookingData });
+    }, 2000);
+  };
+
+  if (!bookingData) {
+    return <Loading fullScreen text="Loading payment details..." />;
+  }
+
+  const { car, date, startTime, endTime, isNextDay, timeRangeDisplay, totalAmount } = bookingData;
+
+  const subtotal = totalAmount || 0;
+  const gst = subtotal * 0.18;
+  const serviceCharge = 200;
+  const finalTotal = subtotal + gst + serviceCharge;
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white/80 backdrop-blur-md shadow-soft sticky top-0 z-50 border-b border-gray-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <button
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors"
+          >
+            <FiArrowLeft className="w-5 h-5" />
+            <span className="font-medium">Back</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Complete Your Booking</h1>
+          <p className="text-gray-600">Review your booking details and proceed to payment</p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Left Column */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Car Details */}
+            <Card className="p-6 border-0 shadow-soft">
+              <h2 className="text-xl font-bold text-gray-900 mb-4">Booking Summary</h2>
+              
+              <div className="flex gap-4 mb-6">
+                <img
+                  src={car.image}
+                  alt={car.name}
+                  className="w-32 h-24 object-cover rounded-xl"
+                />
+                <div className="flex-1">
+                  <h3 className="text-lg font-bold text-gray-900 mb-1">{car.name}</h3>
+                  <p className="text-sm text-gray-600 mb-2">{car.brand} • {car.model}</p>
+                </div>
+              </div>
+
+              <div className="space-y-4 pt-4 border-t border-gray-200">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
+                    <FiCalendar className="w-6 h-6 text-primary-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm text-gray-500 mb-1">Booking Date</p>
+                    <p className="font-semibold text-gray-900">
+                      {new Date(date).toLocaleDateString('en-IN', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                      })}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
+                    <FiClock className="w-6 h-6 text-primary-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm text-gray-500 mb-1">Time Slot</p>
+                    <p className="font-semibold text-gray-900">{timeRangeDisplay}</p>
+                    <p className="text-sm text-gray-600">12-hour duration</p>
+                  </div>
+                </div>
+              </div>
+            </Card>
+
+            {/* Payment Method */}
+            <Card className="p-6 border-0 shadow-soft">
+              <h2 className="text-xl font-bold text-gray-900 mb-4">Payment Method</h2>
+              
+              <div className="space-y-3">
+                <button
+                  onClick={() => setPaymentMethod('phonepe')}
+                  className={`w-full p-4 border-2 rounded-xl text-left transition-all ${
+                    paymentMethod === 'phonepe'
+                      ? 'border-primary-600 bg-primary-50 shadow-soft'
+                      : 'border-gray-200 hover:border-primary-300 bg-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                      paymentMethod === 'phonepe' ? 'border-primary-600' : 'border-gray-300'
+                    }`}>
+                      {paymentMethod === 'phonepe' && (
+                        <div className="w-3 h-3 bg-primary-600 rounded-full" />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-semibold text-gray-900">PhonePe</p>
+                      <p className="text-sm text-gray-500">Pay using PhonePe UPI</p>
+                    </div>
+                    <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                      <FiCreditCard className="w-6 h-6 text-purple-600" />
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => setPaymentMethod('card')}
+                  disabled
+                  className="w-full p-4 border-2 rounded-xl text-left transition-all border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center">
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-semibold text-gray-900">Credit/Debit Card</p>
+                      <p className="text-sm text-gray-500">Coming Soon</p>
+                    </div>
+                    <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
+                      <FiCreditCard className="w-6 h-6 text-gray-400" />
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              {paymentMethod === 'phonepe' && (
+                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
+                  <p className="text-sm text-blue-800">
+                    <strong>Note:</strong> PhonePe payment integration will be implemented in the future.
+                    For now, this is a demo flow.
+                  </p>
+                </div>
+              )}
+            </Card>
+          </div>
+
+          {/* Right Column - Bill Summary */}
+          <div className="lg:col-span-1">
+            <Card className="p-6 sticky top-24 border-0 shadow-medium">
+              <h2 className="text-xl font-bold text-gray-900 mb-6">Bill Summary</h2>
+
+              <div className="space-y-3 mb-6">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Subtotal</span>
+                  <span className="font-medium text-gray-900">₹{subtotal.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">GST (18%)</span>
+                  <span className="font-medium text-gray-900">₹{gst.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Service Charge</span>
+                  <span className="font-medium text-gray-900">₹{serviceCharge.toLocaleString()}</span>
+                </div>
+              </div>
+
+              <div className="border-t border-gray-200 pt-4 mb-6">
+                <div className="flex justify-between items-center">
+                  <span className="text-lg font-bold text-gray-900">Total</span>
+                  <span className="text-3xl font-bold text-primary-600">
+                    ₹{finalTotal.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                fullWidth
+                size="lg"
+                onClick={handlePayment}
+                isLoading={isProcessing}
+                disabled={isProcessing || paymentMethod === 'card'}
+                className="gradient-primary text-white shadow-soft mb-4"
+              >
+                {isProcessing ? 'Processing...' : `Pay ₹${finalTotal.toFixed(2)}`}
+              </Button>
+
+              <div className="p-4 bg-green-50 border border-green-200 rounded-xl">
+                <div className="flex items-start gap-3">
+                  <FiShield className="w-5 h-5 text-green-600 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-green-900">Secure Payment</p>
+                    <p className="text-xs text-green-700 mt-1">Your payment is secure and encrypted</p>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Payment;
