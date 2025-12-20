@@ -51,28 +51,28 @@ const Payment = () => {
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Complete Your Booking</h1>
-          <p className="text-gray-600">Review your booking details and proceed to payment</p>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1 sm:mb-2">Complete Your Booking</h1>
+          <p className="text-sm sm:text-base text-gray-600">Review your booking details and proceed to payment</p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
           {/* Left Column */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-4 sm:space-y-6">
             {/* Car Details */}
-            <Card className="p-6 border-0 shadow-soft">
-              <h2 className="text-xl font-bold text-gray-900 mb-4">Booking Summary</h2>
+            <Card className="p-4 sm:p-6 border-0 shadow-soft">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4">Booking Summary</h2>
               
-              <div className="flex gap-4 mb-6">
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-4 sm:mb-6">
                 <img
                   src={car.image}
                   alt={car.name}
-                  className="w-32 h-24 object-cover rounded-xl"
+                  className="w-full sm:w-32 h-32 sm:h-24 object-cover rounded-xl"
                 />
                 <div className="flex-1">
-                  <h3 className="text-lg font-bold text-gray-900 mb-1">{car.name}</h3>
-                  <p className="text-sm text-gray-600 mb-2">{car.brand} • {car.model}</p>
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-1">{car.name}</h3>
+                  <p className="text-xs sm:text-sm text-gray-600 mb-2">{car.brand} • {car.model}</p>
                 </div>
               </div>
 
@@ -108,32 +108,32 @@ const Payment = () => {
             </Card>
 
             {/* Payment Method */}
-            <Card className="p-6 border-0 shadow-soft">
-              <h2 className="text-xl font-bold text-gray-900 mb-4">Payment Method</h2>
+            <Card className="p-4 sm:p-6 border-0 shadow-soft">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4">Payment Method</h2>
               
-              <div className="space-y-3">
+              <div className="space-y-2 sm:space-y-3">
                 <button
                   onClick={() => setPaymentMethod('phonepe')}
-                  className={`w-full p-4 border-2 rounded-xl text-left transition-all ${
+                  className={`w-full p-3 sm:p-4 border-2 rounded-xl text-left transition-all ${
                     paymentMethod === 'phonepe'
                       ? 'border-primary-600 bg-primary-50 shadow-soft'
                       : 'border-gray-200 hover:border-primary-300 bg-white'
                   }`}
                 >
-                  <div className="flex items-center gap-4">
-                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                  <div className="flex items-center gap-3 sm:gap-4">
+                    <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
                       paymentMethod === 'phonepe' ? 'border-primary-600' : 'border-gray-300'
                     }`}>
                       {paymentMethod === 'phonepe' && (
-                        <div className="w-3 h-3 bg-primary-600 rounded-full" />
+                        <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 bg-primary-600 rounded-full" />
                       )}
                     </div>
-                    <div className="flex-1">
-                      <p className="font-semibold text-gray-900">PhonePe</p>
-                      <p className="text-sm text-gray-500">Pay using PhonePe UPI</p>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm sm:text-base text-gray-900">PhonePe</p>
+                      <p className="text-xs sm:text-sm text-gray-500">Pay using PhonePe UPI</p>
                     </div>
-                    <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                      <FiCreditCard className="w-6 h-6 text-purple-600" />
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-purple-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <FiCreditCard className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600" />
                     </div>
                   </div>
                 </button>
@@ -170,8 +170,8 @@ const Payment = () => {
 
           {/* Right Column - Bill Summary */}
           <div className="lg:col-span-1">
-            <Card className="p-6 sticky top-24 border-0 shadow-medium">
-              <h2 className="text-xl font-bold text-gray-900 mb-6">Bill Summary</h2>
+            <Card className="p-4 sm:p-6 sticky top-20 sm:top-24 border-0 shadow-medium">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">Bill Summary</h2>
 
               <div className="space-y-3 mb-6">
                 <div className="flex justify-between text-sm">
@@ -188,10 +188,10 @@ const Payment = () => {
                 </div>
               </div>
 
-              <div className="border-t border-gray-200 pt-4 mb-6">
+              <div className="border-t border-gray-200 pt-3 sm:pt-4 mb-4 sm:mb-6">
                 <div className="flex justify-between items-center">
-                  <span className="text-lg font-bold text-gray-900">Total</span>
-                  <span className="text-3xl font-bold text-primary-600">
+                  <span className="text-base sm:text-lg font-bold text-gray-900">Total</span>
+                  <span className="text-2xl sm:text-3xl font-bold text-primary-600">
                     ₹{finalTotal.toFixed(2)}
                   </span>
                 </div>
@@ -203,7 +203,7 @@ const Payment = () => {
                 onClick={handlePayment}
                 isLoading={isProcessing}
                 disabled={isProcessing || paymentMethod === 'card'}
-                className="gradient-primary text-white shadow-soft mb-4"
+                className="gradient-primary text-white shadow-soft mb-3 sm:mb-4 text-sm sm:text-base"
               >
                 {isProcessing ? 'Processing...' : `Pay ₹${finalTotal.toFixed(2)}`}
               </Button>

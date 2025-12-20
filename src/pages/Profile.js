@@ -19,55 +19,70 @@ const Profile = () => {
   const [pageLoading, setPageLoading] = useState(true);
 
   useEffect(() => {
-    const fetchUserProfile = async () => {
+    const fetchUserProfile = () => {
       try {
         // Get user from localStorage
         const userData = localStorage.getItem('user');
-        if (userData) {
-          const parsedUser = JSON.parse(userData);
-          
-          try {
-            // Try to fetch complete user data from Firestore
-            const { user: firestoreUser, error } = await getUserProfile(parsedUser.uid);
-            
-            if (firestoreUser) {
+        if (!userData) {
+          setPageLoading(false);
+          navigate('/login');
+          return;
+        }
+
+        const parsedUser = JSON.parse(userData);
+        
+        // Ensure we have at least basic user data
+        if (!parsedUser) {
+          setPageLoading(false);
+          navigate('/login');
+          return;
+        }
+
+        // Set user immediately with localStorage data (don't wait for Firestore)
+        setUser(parsedUser);
+        setFormData({
+          displayName: parsedUser.displayName || parsedUser.name || 'User',
+          phone: parsedUser.phone || '',
+          email: parsedUser.email || parsedUser.user?.email || ''
+        });
+
+        // Stop loading immediately - we have the data we need
+        setPageLoading(false);
+
+        // Try to fetch complete user data from Firestore (truly non-blocking, in background)
+        if (parsedUser.uid) {
+          // Use a timeout to prevent hanging
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('Timeout')), 3000)
+          );
+
+          Promise.race([
+            getUserProfile(parsedUser.uid),
+            timeoutPromise
+          ])
+          .then((result) => {
+            if (result && result.user && !result.error) {
               const completeUser = {
                 ...parsedUser,
-                ...firestoreUser
+                ...result.user
               };
               setUser(completeUser);
               setFormData({
-                displayName: completeUser.displayName || '',
-                phone: completeUser.phone || '',
-                email: completeUser.email || ''
-              });
-            } else {
-              // If no Firestore data, use localStorage data
-              setUser(parsedUser);
-              setFormData({
-                displayName: parsedUser.displayName || '',
-                phone: parsedUser.phone || '',
-                email: parsedUser.email || ''
+                displayName: completeUser.displayName || completeUser.name || parsedUser.displayName || 'User',
+                phone: completeUser.phone || parsedUser.phone || '',
+                email: completeUser.email || parsedUser.email || ''
               });
             }
-          } catch (firestoreError) {
-            // If Firestore fails, use localStorage data
-            console.error('Firestore error:', firestoreError);
-            setUser(parsedUser);
-            setFormData({
-              displayName: parsedUser.displayName || '',
-              phone: parsedUser.phone || '',
-              email: parsedUser.email || ''
-            });
-          }
-        } else {
-          navigate('/login');
+          })
+          .catch((error) => {
+            // Silently fail - we already have localStorage data
+            console.log('Firestore not available or timeout, using localStorage data');
+          });
         }
       } catch (error) {
         console.error('Error loading profile:', error);
-        navigate('/login');
-      } finally {
         setPageLoading(false);
+        navigate('/login');
       }
     };
 
@@ -84,10 +99,11 @@ const Profile = () => {
 
   const validate = () => {
     const newErrors = {};
-    if (!formData.displayName.trim()) {
-      newErrors.displayName = 'Name is required';
+    const trimmedName = formData.displayName?.trim() || '';
+    if (!trimmedName || trimmedName.length < 2) {
+      newErrors.displayName = 'Name must be at least 2 characters';
     }
-    if (formData.phone && !/^[0-9]{10}$/.test(formData.phone)) {
+    if (formData.phone && formData.phone.trim() && !/^[0-9]{10}$/.test(formData.phone.trim())) {
       newErrors.phone = 'Phone number must be 10 digits';
     }
     setErrors(newErrors);
@@ -99,23 +115,7 @@ const Profile = () => {
 
     setLoading(true);
     
-    try {
-      // Try to update Firestore
-      const { error } = await updateUserProfile(user.uid, {
-        displayName: formData.displayName,
-        phone: formData.phone
-      });
-
-      if (error) {
-        console.error('Firestore update error:', error);
-        // Still update localStorage even if Firestore fails
-      }
-    } catch (error) {
-      console.error('Error updating profile:', error);
-      // Continue with localStorage update
-    }
-
-    // Always update localStorage
+    // Always update localStorage first
     const updatedUser = {
       ...user,
       displayName: formData.displayName,
@@ -123,6 +123,23 @@ const Profile = () => {
     };
     localStorage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);
+    
+    // Try to update Firestore (non-blocking)
+    if (user.uid) {
+      try {
+        const { error } = await updateUserProfile(user.uid, {
+          displayName: formData.displayName,
+          phone: formData.phone
+        });
+
+        if (error) {
+          console.log('Firestore update error (non-critical):', error);
+        }
+      } catch (error) {
+        console.log('Firestore not available, data saved to localStorage');
+      }
+    }
+
     setIsEditing(false);
     setLoading(false);
   };
@@ -152,7 +169,17 @@ const Profile = () => {
   }
 
   if (!user) {
-    return null;
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Card className="p-8 text-center max-w-md">
+          <h2 className="text-2xl font-semibold text-gray-900 mb-4">No User Data</h2>
+          <p className="text-gray-600 mb-6">Unable to load user profile. Please sign in again.</p>
+          <Button onClick={() => navigate('/login')} className="gradient-primary text-white">
+            Go to Login
+          </Button>
+        </Card>
+      </div>
+    );
   }
 
   return (
@@ -177,24 +204,26 @@ const Profile = () => {
         </div>
       </header>
 
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
         {/* Profile Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-24 h-24 bg-gradient-primary rounded-full mb-4 shadow-soft">
-            <FiUser className="w-12 h-12 text-white" />
+        <div className="text-center mb-6 sm:mb-8">
+          <div className="inline-flex items-center justify-center w-20 h-20 sm:w-24 sm:h-24 bg-gradient-primary rounded-full mb-3 sm:mb-4 shadow-soft">
+            <FiUser className="w-10 h-10 sm:w-12 sm:h-12 text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">My Profile</h1>
-          <p className="text-gray-600">Manage your account information</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1 sm:mb-2">My Profile</h1>
+          <p className="text-sm sm:text-base text-gray-600">Manage your account information</p>
         </div>
 
         {/* Profile Card */}
-        <Card className="p-8 border-0 shadow-medium">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-semibold text-gray-900">Personal Information</h2>
+        <Card className="p-4 sm:p-6 lg:p-8 border-0 shadow-medium">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-3">
+            <h2 className="text-lg sm:text-xl font-semibold text-gray-900">Personal Information</h2>
             {!isEditing && (
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => setIsEditing(true)}
+                className="w-full sm:w-auto"
               >
                 <FiEdit2 className="mr-2" />
                 Edit Profile
@@ -208,7 +237,7 @@ const Profile = () => {
                 label="Full Name"
                 type="text"
                 name="displayName"
-                value={formData.displayName}
+                value={formData.displayName || ''}
                 onChange={handleChange}
                 placeholder="Enter your full name"
                 error={errors.displayName}
@@ -222,8 +251,9 @@ const Profile = () => {
                 label="Email Address"
                 type="email"
                 name="email"
-                value={formData.email}
+                value={formData.email || ''}
                 disabled={true}
+                placeholder="No email available"
                 icon={<FiMail className="w-5 h-5 text-gray-400" />}
               />
               <p className="mt-1 text-xs text-gray-500">Email cannot be changed</p>
@@ -234,9 +264,9 @@ const Profile = () => {
                 label="Phone Number"
                 type="tel"
                 name="phone"
-                value={formData.phone}
+                value={formData.phone || ''}
                 onChange={handleChange}
-                placeholder="Enter your phone number"
+                placeholder="Enter your phone number (optional)"
                 error={errors.phone}
                 disabled={!isEditing}
                 icon={<FiPhone className="w-5 h-5 text-gray-400" />}
@@ -273,7 +303,9 @@ const Profile = () => {
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="text-gray-600">User ID</span>
-              <span className="font-medium text-gray-900">{user.uid}</span>
+              <span className="font-medium text-gray-900 font-mono text-xs">
+                {user.uid || user.email || 'N/A'}
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-600">Account Status</span>
@@ -285,11 +317,18 @@ const Profile = () => {
               <span className="text-gray-600">Member Since</span>
               <span className="font-medium text-gray-900">
                 {user.createdAt ? 
-                  new Date(user.createdAt.seconds * 1000).toLocaleDateString('en-IN', { 
-                    year: 'numeric', 
-                    month: 'long', 
-                    day: 'numeric' 
-                  }) : 
+                  (user.createdAt.seconds ? 
+                    new Date(user.createdAt.seconds * 1000).toLocaleDateString('en-IN', { 
+                      year: 'numeric', 
+                      month: 'long', 
+                      day: 'numeric' 
+                    }) :
+                    new Date(user.createdAt).toLocaleDateString('en-IN', { 
+                      year: 'numeric', 
+                      month: 'long', 
+                      day: 'numeric' 
+                    })
+                  ) : 
                   new Date().toLocaleDateString('en-IN', { 
                     year: 'numeric', 
                     month: 'long', 

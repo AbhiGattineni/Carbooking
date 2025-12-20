@@ -3,6 +3,8 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { FiStar, FiCalendar, FiClock, FiCheck, FiArrowLeft, FiUsers, FiZap, FiSettings, FiAlertCircle } from 'react-icons/fi';
 import { carsData, isTimeSlotAvailable, getBookedTimeRanges, formatTimeRange, calculateEndTime } from '../data/carsData';
 import { Card, Button, Input, Loading } from '../components/common';
+import AvailabilityCalendar from '../components/AvailabilityCalendar';
+import HourlyView from '../components/HourlyView';
 
 const CarDetails = () => {
   const { id } = useParams();
@@ -126,28 +128,28 @@ const CarDetails = () => {
               <img
                 src={car.image}
                 alt={car.name}
-                className="w-full h-96 object-cover"
+                className="w-full h-48 sm:h-64 md:h-96 object-cover"
               />
             </Card>
 
             {/* Car Details */}
-            <Card className="p-8 border-0 shadow-soft">
-              <div className="mb-6">
-                <div className="flex items-start justify-between mb-4">
-                  <div>
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">{car.name}</h1>
-                    <p className="text-lg text-gray-600">{car.brand} • {car.model}</p>
+            <Card className="p-4 sm:p-6 lg:p-8 border-0 shadow-soft">
+              <div className="mb-4 sm:mb-6">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-3 sm:mb-4 gap-3">
+                  <div className="flex-1">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1 sm:mb-2">{car.name}</h1>
+                    <p className="text-base sm:text-lg text-gray-600">{car.brand} • {car.model}</p>
                   </div>
-                  <div className="flex items-center gap-1 bg-yellow-50 px-3 py-1.5 rounded-lg">
-                    <FiStar className="text-yellow-400 fill-yellow-400" />
-                    <span className="font-semibold text-gray-900">{car.rating}</span>
-                    <span className="text-gray-500 text-sm">({car.totalReviews})</span>
+                  <div className="flex items-center gap-1 bg-yellow-50 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg">
+                    <FiStar className="text-yellow-400 fill-yellow-400 w-4 h-4 sm:w-5 sm:h-5" />
+                    <span className="font-semibold text-gray-900 text-sm sm:text-base">{car.rating}</span>
+                    <span className="text-gray-500 text-xs sm:text-sm">({car.totalReviews})</span>
                   </div>
                 </div>
 
-                <p className="text-gray-700 leading-relaxed mb-6">{car.description}</p>
+                <p className="text-sm sm:text-base text-gray-700 leading-relaxed mb-4 sm:mb-6">{car.description}</p>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 pb-6 border-b border-gray-200">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-6 pb-4 sm:pb-6 border-b border-gray-200">
                   <div className="text-center p-4 bg-gray-50 rounded-xl">
                     <FiUsers className="w-6 h-6 text-primary-600 mx-auto mb-2" />
                     <p className="text-sm text-gray-500 mb-1">Seats</p>
@@ -188,12 +190,34 @@ const CarDetails = () => {
                 </div>
               </div>
             </Card>
+
+            {/* Availability Calendar */}
+            <Card className="p-4 sm:p-6 lg:p-8 border-0 shadow-soft">
+              <div className="flex items-center gap-2 mb-4 sm:mb-6">
+                <FiCalendar className="w-5 h-5 sm:w-6 sm:h-6 text-primary-600" />
+                <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Check Availability</h2>
+              </div>
+              <AvailabilityCalendar
+                carId={car.id}
+                selectedDate={formData.date}
+                onDateSelect={handleDateChange}
+                minDate={getMinDate()}
+              />
+            </Card>
+
+            {/* Hourly View */}
+            <HourlyView
+              carId={car.id}
+              date={formData.date}
+              selectedTime={formData.startTime}
+              onTimeSelect={handleTimeChange}
+            />
           </div>
 
           {/* Right Column - Booking Form */}
           <div className="lg:col-span-1">
-            <Card className="p-6 sticky top-24 border-0 shadow-medium">
-              <h2 className="text-xl font-bold text-gray-900 mb-6">Book This Car</h2>
+            <Card className="p-4 sm:p-6 sticky top-20 sm:top-24 border-0 shadow-medium">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">Book This Car</h2>
 
               <div className="space-y-4">
                 <div>

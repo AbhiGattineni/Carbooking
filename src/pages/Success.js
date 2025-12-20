@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { FiCheckCircle, FiCalendar, FiClock, FiDownload } from 'react-icons/fi';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { FiCheckCircle, FiCalendar, FiClock, FiDownload, FiArrowLeft } from 'react-icons/fi';
 import { Card, Button } from '../components/common';
 import LicenseUpload from '../components/LicenseUpload';
 
@@ -43,41 +43,52 @@ const Success = () => {
   const finalTotal = subtotal + gst + serviceCharge;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 py-12 px-4">
-      <div className="max-w-4xl mx-auto">
-        {/* Success Header */}
-        <Card className="p-8 text-center mb-6 border-0 shadow-medium">
-          <div className="flex justify-center mb-6">
-            <div className="w-24 h-24 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center shadow-soft">
-              <FiCheckCircle className="w-12 h-12 text-white" />
-            </div>
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Booking Confirmed!</h1>
-          <p className="text-gray-600 mb-4">
-            Your car booking has been successfully confirmed
-          </p>
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary-50 rounded-lg">
-            <span className="text-sm text-gray-600">Booking ID:</span>
-            <span className="font-bold text-primary-600">{bookingId}</span>
-          </div>
-        </Card>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
+      {/* Header */}
+      <header className="bg-white/80 backdrop-blur-md shadow-soft sticky top-0 z-50 border-b border-gray-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <Link to="/" className="inline-flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
+            <FiArrowLeft className="w-5 h-5" />
+            <span className="font-medium">Back to Home</span>
+          </Link>
+        </div>
+      </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column - Booking Details */}
-          <div className="lg:col-span-2 space-y-6">
+      <div className="py-6 sm:py-12 px-4">
+        <div className="max-w-4xl mx-auto">
+          {/* Success Header */}
+          <Card className="p-6 sm:p-8 text-center mb-4 sm:mb-6 border-0 shadow-medium">
+            <div className="flex justify-center mb-4 sm:mb-6">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center shadow-soft">
+                <FiCheckCircle className="w-10 h-10 sm:w-12 sm:h-12 text-white" />
+              </div>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Booking Confirmed!</h1>
+            <p className="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4">
+              Your car booking has been successfully confirmed
+            </p>
+            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-primary-50 rounded-lg text-xs sm:text-sm">
+              <span className="text-gray-600">Booking ID:</span>
+              <span className="font-bold text-primary-600 font-mono">{bookingId}</span>
+            </div>
+          </Card>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+            {/* Left Column - Booking Details */}
+          <div className="lg:col-span-2 space-y-4 sm:space-y-6">
             {/* Car Info */}
-            <Card className="p-6 border-0 shadow-soft">
-              <h2 className="text-xl font-bold text-gray-900 mb-4">Booking Details</h2>
+            <Card className="p-4 sm:p-6 border-0 shadow-soft">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4">Booking Details</h2>
               
-              <div className="flex gap-4 mb-6">
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-4 sm:mb-6">
                 <img
                   src={car.image}
                   alt={car.name}
-                  className="w-32 h-24 object-cover rounded-xl"
+                  className="w-full sm:w-32 h-32 sm:h-24 object-cover rounded-xl"
                 />
                 <div className="flex-1">
-                  <h3 className="text-lg font-bold text-gray-900 mb-1">{car.name}</h3>
-                  <p className="text-sm text-gray-600 mb-2">{car.brand} • {car.model}</p>
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-1">{car.name}</h3>
+                  <p className="text-xs sm:text-sm text-gray-600 mb-2">{car.brand} • {car.model}</p>
                 </div>
               </div>
 
@@ -151,10 +162,10 @@ const Success = () => {
             )}
           </div>
 
-          {/* Right Column - Actions */}
-          <div className="lg:col-span-1">
-            <Card className="p-6 border-0 shadow-medium sticky top-4">
-              <h3 className="font-semibold text-gray-900 mb-4">Next Steps</h3>
+            {/* Right Column - Actions */}
+            <div className="lg:col-span-1">
+            <Card className="p-4 sm:p-6 border-0 shadow-medium sticky top-4">
+              <h3 className="font-semibold text-sm sm:text-base text-gray-900 mb-3 sm:mb-4">Next Steps</h3>
               
               <div className="space-y-4 mb-6">
                 <div className="flex items-start gap-3">
@@ -214,6 +225,7 @@ const Success = () => {
                 </p>
               </div>
             </Card>
+            </div>
           </div>
         </div>
       </div>

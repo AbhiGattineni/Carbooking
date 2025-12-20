@@ -228,3 +228,38 @@ export const formatTimeRange = (startTime) => {
     ? `${startFormatted} - ${endFormatted} (next day)` 
     : `${startFormatted} - ${endFormatted}`;
 };
+
+// Helper function to check if a date has any available time slots
+export const hasAvailableSlots = (carId, date) => {
+  // Generate all possible 12-hour slots for a day (every hour from 00:00 to 12:00)
+  // Since each booking is 12 hours, we can start at 00:00, 01:00, ..., 12:00
+  const possibleStartTimes = [];
+  for (let hour = 0; hour <= 12; hour++) {
+    possibleStartTimes.push(`${String(hour).padStart(2, '0')}:00`);
+  }
+  
+  // Check if at least one time slot is available
+  return possibleStartTimes.some(startTime => isTimeSlotAvailable(carId, date, startTime));
+};
+
+// Helper function to get all available time slots for a specific date
+export const getAvailableTimeSlots = (carId, date) => {
+  const possibleStartTimes = [];
+  for (let hour = 0; hour <= 12; hour++) {
+    possibleStartTimes.push(`${String(hour).padStart(2, '0')}:00`);
+  }
+  
+  return possibleStartTimes.filter(startTime => isTimeSlotAvailable(carId, date, startTime));
+};
+
+// Helper function to get availability status for a date
+// Returns: 'available' (has slots), 'limited' (few slots), 'unavailable' (no slots)
+export const getDateAvailabilityStatus = (carId, date) => {
+  const availableSlots = getAvailableTimeSlots(carId, date);
+  if (availableSlots.length === 0) {
+    return 'unavailable';
+  } else if (availableSlots.length <= 3) {
+    return 'limited';
+  }
+  return 'available';
+};
