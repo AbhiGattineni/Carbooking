@@ -10,7 +10,7 @@ A modern, clean React.js car booking application with Firebase Authentication an
 - 📸 **License Upload** - Upload or capture driving license (front & back) with camera support
 - 💳 **Payment Integration** - Payment page with bill summary (PhonePe integration ready)
 - ✅ **Booking Confirmation** - Success page with booking details
-- 👤 **User Profile** - Profile management with edit functionality
+- 👤 **User Profile** - Profile management with edit functionality1
 - 🔐 **Firebase Auth** - Secure authentication with email/password and Google Sign-In
 - 💾 **Firestore Database** - User data stored securely in Firestore
 - 🎨 **Modern UI/UX** - Clean, professional design with Tailwind CSS
