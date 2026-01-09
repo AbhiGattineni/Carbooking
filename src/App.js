@@ -8,6 +8,9 @@ import CarDetails from './pages/CarDetails';
 import Payment from './pages/Payment';
 import Success from './pages/Success';
 import BookingHistory from './pages/BookingHistory';
+import TermsAndConditions from './pages/TermsAndConditions';
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import RefundCancellationPolicy from './pages/RefundCancellationPolicy';
 
 function App() {
   return (
@@ -21,6 +24,9 @@ function App() {
         <Route path="/car/:id" element={<CarDetails />} />
         <Route path="/payment" element={<Payment />} />
         <Route path="/success" element={<Success />} />
+        <Route path="/terms" element={<TermsAndConditions />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/refund-cancellation" element={<RefundCancellationPolicy />} />
       </Routes>
     </Router>
   );
