@@ -213,6 +213,8 @@ const PrivacyPolicy = () => {
               <p className="mb-4">
                 For any concerns or queries regarding this Privacy Policy, please contact us at:
               </p>
+              <p className="mb-2"><strong>Address:</strong> 61132/c, Jaggaihpet, Krishna District, AP, 521175</p>
+              <p className="mb-2"><strong>Email:</strong> anddhen consulting@gmail.com</p>
               <p className="mb-2"><strong>Phone:</strong> 9110736115</p>
               <p className="mb-2"><strong>Time:</strong> Monday - Friday (9:00 - 18:00)</p>
             </section>
