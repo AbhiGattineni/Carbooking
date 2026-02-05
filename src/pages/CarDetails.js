@@ -1,11 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { FiStar, FiCalendar, FiClock, FiCheck, FiUsers, FiZap, FiSettings, FiAlertCircle } from 'react-icons/fi';
-import { carsData, isTimeSlotAvailable, getBookedTimeRanges, formatTimeRange, calculateEndTime } from '../data/carsData';
+import { FiStar, FiCalendar, FiClock, FiCheck, FiUsers, FiZap, FiSettings, FiAlertCircle, FiInfo } from 'react-icons/fi';
+import { 
+  carsData, 
+  calculateDurationHours, 
+  calculateBookingCost, 
+  formatDuration,
+  isCarAvailable,
+  combineDateAndTime,
+  getBlockedHoursForDate
+} from '../data/carsData';
 import { Card, Button, Input, Loading } from '../components/common';
+import Navbar from '../components/Navbar';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import HourlyView from '../components/HourlyView';
-import Navbar from '../components/Navbar';
 
 const CarDetails = () => {
   const { id } = useParams();
@@ -14,11 +22,19 @@ const CarDetails = () => {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [formData, setFormData] = useState({
-    date: '',
-    startTime: ''
+    fromDate: '',
+    fromTime: '10',
+    toDate: '',
+    toTime: '10'
   });
   const [errors, setErrors] = useState({});
-  const [bookedRanges, setBookedRanges] = useState([]);
+  const [duration, setDuration] = useState(0);
+  const [costBreakdown, setCostBreakdown] = useState(null);
+  const [blockedHours, setBlockedHours] = useState({
+    fromDate: [],
+    toDate: []
+  });
+  const [selectingFor, setSelectingFor] = useState(null); // 'from' or 'to'
 
   useEffect(() => {
     // Check if user is logged in
@@ -35,8 +51,10 @@ const CarDetails = () => {
         // Only restore if it's for the same car
         if (parsed.carId === id) {
           setFormData({
-            date: parsed.date || '',
-            startTime: parsed.startTime || ''
+            fromDate: parsed.fromDate || '',
+            fromTime: parsed.fromTime || '10',
+            toDate: parsed.toDate || '',
+            toTime: parsed.toTime || '10'
           });
         }
         // Clear the stored data after restoring
@@ -55,44 +73,102 @@ const CarDetails = () => {
     }, 300);
   }, [id]);
 
+  // Update duration and cost when form data changes
   useEffect(() => {
-    if (formData.date && car) {
-      const ranges = getBookedTimeRanges(car.id, formData.date);
-      setBookedRanges(ranges);
+    if (car && formData.fromDate && formData.fromTime && formData.toDate && formData.toTime) {
+      const fromDateTime = combineDateAndTime(formData.fromDate, formData.fromTime);
+      const toDateTime = combineDateAndTime(formData.toDate, formData.toTime);
+      
+      const hours = calculateDurationHours(fromDateTime, toDateTime);
+      setDuration(hours);
+      
+      if (hours >= 6) {
+        const breakdown = calculateBookingCost(hours, car.price12Hour, car.price24Hour);
+        setCostBreakdown(breakdown);
+      } else {
+        setCostBreakdown(null);
+      }
     } else {
-      setBookedRanges([]);
+      setDuration(0);
+      setCostBreakdown(null);
     }
-  }, [formData.date, car]);
+  }, [formData, car]);
 
-  const handleDateChange = (value) => {
-    setFormData(prev => ({ ...prev, date: value, startTime: '' }));
-    setErrors(prev => ({ ...prev, date: '', startTime: '' }));
+  // Update blocked hours when dates change
+  useEffect(() => {
+    if (car && formData.fromDate) {
+      const blocked = getBlockedHoursForDate(car.id, formData.fromDate);
+      setBlockedHours(prev => ({ ...prev, fromDate: blocked }));
+    }
+  }, [car, formData.fromDate]);
+
+  useEffect(() => {
+    if (car && formData.toDate) {
+      const blocked = getBlockedHoursForDate(car.id, formData.toDate);
+      setBlockedHours(prev => ({ ...prev, toDate: blocked }));
+    }
+  }, [car, formData.toDate]);
+
+  const handleFromDateChange = (value) => {
+    setFormData(prev => ({ ...prev, fromDate: value }));
+    setErrors(prev => ({ ...prev, fromDate: '', general: '' }));
   };
 
-  const handleTimeChange = (value) => {
-    setFormData(prev => ({ ...prev, startTime: value }));
-    setErrors(prev => ({ ...prev, startTime: '' }));
+  const handleFromTimeChange = (value) => {
+    setFormData(prev => ({ ...prev, fromTime: value }));
+    setErrors(prev => ({ ...prev, fromTime: '', general: '' }));
+  };
+
+  const handleToDateChange = (value) => {
+    setFormData(prev => ({ ...prev, toDate: value }));
+    setErrors(prev => ({ ...prev, toDate: '', general: '' }));
+  };
+
+  const handleToTimeChange = (value) => {
+    setFormData(prev => ({ ...prev, toTime: value }));
+    setErrors(prev => ({ ...prev, toTime: '', general: '' }));
   };
 
   const validateForm = () => {
     const newErrors = {};
     
-    if (!formData.date) {
-      newErrors.date = 'Date is required';
+    if (!formData.fromDate) {
+      newErrors.fromDate = 'From date is required';
     }
-    if (!formData.startTime) {
-      newErrors.startTime = 'Start time is required';
-    } else if (formData.date && !isTimeSlotAvailable(car.id, formData.date, formData.startTime)) {
-      newErrors.startTime = 'This time slot conflicts with an existing booking. Please choose a different time.';
+    if (!formData.toDate) {
+      newErrors.toDate = 'To date is required';
+    }
+    
+    if (formData.fromDate && formData.toDate) {
+      const fromDateTime = combineDateAndTime(formData.fromDate, formData.fromTime);
+      const toDateTime = combineDateAndTime(formData.toDate, formData.toTime);
+      
+      const hours = calculateDurationHours(fromDateTime, toDateTime);
+      
+      if (hours < 6) {
+        newErrors.general = 'Minimum booking duration is 6 hours';
+      }
+      
+      // Check if dates are in the past
+      const now = new Date();
+      const from = new Date(fromDateTime);
+      if (from < now) {
+        newErrors.fromDate = 'Start date/time must be in the future';
+      }
+      
+      // Check if toDateTime is after fromDateTime
+      if (new Date(toDateTime) <= new Date(fromDateTime)) {
+        newErrors.toDate = 'End date/time must be after start date/time';
+      }
+      
+      // Check availability
+      if (hours >= 6 && !isCarAvailable(car.id, fromDateTime, toDateTime)) {
+        newErrors.general = 'This time range conflicts with an existing booking. Please choose different dates/times.';
+      }
     }
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  };
-
-  const calculateTotal = () => {
-    if (!car || !formData.startTime) return 0;
-    return car.pricePerSlot;
   };
 
   const handleProceedToPayment = () => {
@@ -101,8 +177,10 @@ const CarDetails = () => {
       // Store form data in sessionStorage before redirecting
       sessionStorage.setItem('bookingFormData', JSON.stringify({
         carId: id,
-        date: formData.date,
-        startTime: formData.startTime
+        fromDate: formData.fromDate,
+        fromTime: formData.fromTime,
+        toDate: formData.toDate,
+        toTime: formData.toTime
       }));
       // Redirect to login page with return path
       navigate('/login', { state: { from: `/car/${id}` } });
@@ -110,15 +188,17 @@ const CarDetails = () => {
     }
 
     if (validateForm()) {
-      const { endTime, isNextDay } = calculateEndTime(formData.startTime);
+      const fromDateTime = combineDateAndTime(formData.fromDate, formData.fromTime);
+      const toDateTime = combineDateAndTime(formData.toDate, formData.toTime);
+      
       const bookingData = {
         car,
-        date: formData.date,
-        startTime: formData.startTime,
-        endTime: endTime,
-        isNextDay: isNextDay,
-        timeRangeDisplay: formatTimeRange(formData.startTime),
-        totalAmount: calculateTotal()
+        fromDateTime,
+        toDateTime,
+        duration: formatDuration(duration),
+        durationHours: duration,
+        costBreakdown,
+        totalAmount: costBreakdown.subtotal
       };
       navigate('/payment', { state: bookingData });
     }
@@ -130,19 +210,43 @@ const CarDetails = () => {
     return today.toISOString().split('T')[0];
   };
 
+  const getMinToDate = () => {
+    if (formData.fromDate) {
+      return formData.fromDate;
+    }
+    return getMinDate();
+  };
+
+  // Generate hour options (0-23)
+  const hourOptions = Array.from({ length: 24 }, (_, i) => ({
+    value: String(i).padStart(2, '0'),
+    label: `${String(i).padStart(2, '0')}:00`
+  }));
+
+  // Check if an hour is blocked
+  const isHourBlocked = (hour, dateType) => {
+    const blocked = dateType === 'from' ? blockedHours.fromDate : blockedHours.toDate;
+    const hourNum = parseInt(hour, 10);
+    
+    return blocked.some(range => hourNum >= range.from && hourNum < range.to);
+  };
+
   if (loading) {
     return <Loading fullScreen text="Loading car details..." />;
   }
 
   if (!car) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <Card className="p-8 text-center max-w-md">
-          <h2 className="text-2xl font-semibold text-gray-900 mb-4">Car Not Found</h2>
-          <Button onClick={() => navigate('/')} className="gradient-primary text-white">
-            Go Back Home
-          </Button>
-        </Card>
+      <div className="min-h-screen bg-gray-50">
+        <Navbar />
+        <div className="flex items-center justify-center min-h-[80vh]">
+          <Card className="p-8 text-center max-w-md">
+            <h2 className="text-2xl font-semibold text-gray-900 mb-4">Car Not Found</h2>
+            <Button onClick={() => navigate('/')} className="gradient-primary text-white">
+              Go Back Home
+            </Button>
+          </Card>
+        </div>
       </div>
     );
   }
@@ -206,6 +310,21 @@ const CarDetails = () => {
                   </div>
                 </div>
 
+                {/* Pricing Info */}
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                  <div className="flex items-start gap-2">
+                    <FiInfo className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold text-blue-900 mb-2">Rental Rates</p>
+                      <div className="space-y-1 text-sm text-blue-800">
+                        <p>• 12-hour slot: <span className="font-semibold">₹{car.price12Hour.toLocaleString()}</span></p>
+                        <p>• 24-hour slot: <span className="font-semibold">₹{car.price24Hour.toLocaleString()}</span></p>
+                        <p className="text-xs text-blue-600 mt-2">Minimum booking: 6 hours</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">Features</h3>
                   <div className="flex flex-wrap gap-2">
@@ -231,19 +350,28 @@ const CarDetails = () => {
               </div>
               <AvailabilityCalendar
                 carId={car.id}
-                selectedDate={formData.date}
-                onDateSelect={handleDateChange}
+                selectedDate={selectingFor === 'from' ? formData.fromDate : formData.toDate}
+                onDateSelect={(date) => {
+                  if (selectingFor === 'from') {
+                    handleFromDateChange(date);
+                  } else if (selectingFor === 'to') {
+                    handleToDateChange(date);
+                  } else {
+                    // Default to from date if nothing selected
+                    handleFromDateChange(date);
+                  }
+                }}
                 minDate={getMinDate()}
               />
             </Card>
 
             {/* Hourly View */}
-            <HourlyView
-              carId={car.id}
-              date={formData.date}
-              selectedTime={formData.startTime}
-              onTimeSelect={handleTimeChange}
-            />
+            {(formData.fromDate || formData.toDate) && (
+              <HourlyView
+                carId={car.id}
+                date={selectingFor === 'from' ? formData.fromDate : formData.toDate || formData.fromDate}
+              />
+            )}
           </div>
 
           {/* Right Column - Booking Form */}
@@ -252,88 +380,168 @@ const CarDetails = () => {
               <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">Book This Car</h2>
 
               <div className="space-y-4">
+                {/* From Date */}
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <FiCalendar className="inline w-4 h-4 mr-1" />
+                    From Date
+                  </label>
                   <Input
-                    label="Select Date"
                     type="date"
-                    value={formData.date}
-                    onChange={(e) => handleDateChange(e.target.value)}
-                    error={errors.date}
+                    value={formData.fromDate}
+                    onChange={(e) => handleFromDateChange(e.target.value)}
+                    onFocus={() => setSelectingFor('from')}
+                    error={errors.fromDate}
                     required
                     min={getMinDate()}
                   />
                 </div>
 
+                {/* From Time */}
                 <div>
-                  <Input
-                    label="Select Start Time"
-                    type="time"
-                    value={formData.startTime}
-                    onChange={(e) => handleTimeChange(e.target.value)}
-                    error={errors.startTime}
-                    required
-                    disabled={!formData.date}
-                  />
-                  <p className="mt-1.5 text-xs text-gray-500">
-                    ⏱️ Booking duration: 12 hours from start time
-                  </p>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <FiClock className="inline w-4 h-4 mr-1" />
+                    From Time
+                  </label>
+                  <select
+                    value={formData.fromTime}
+                    onChange={(e) => handleFromTimeChange(e.target.value)}
+                    onFocus={() => setSelectingFor('from')}
+                    disabled={!formData.fromDate}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white text-gray-900 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  >
+                    {hourOptions.map(option => (
+                      <option 
+                        key={option.value} 
+                        value={option.value}
+                        disabled={isHourBlocked(option.value, 'from')}
+                      >
+                        {option.label} {isHourBlocked(option.value, 'from') ? '(Booked)' : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                {formData.startTime && (
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                {/* To Date */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <FiCalendar className="inline w-4 h-4 mr-1" />
+                    To Date
+                  </label>
+                  <Input
+                    type="date"
+                    value={formData.toDate}
+                    onChange={(e) => handleToDateChange(e.target.value)}
+                    onFocus={() => setSelectingFor('to')}
+                    error={errors.toDate}
+                    required
+                    min={getMinToDate()}
+                    disabled={!formData.fromDate}
+                  />
+                </div>
+
+                {/* To Time */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <FiClock className="inline w-4 h-4 mr-1" />
+                    To Time
+                  </label>
+                  <select
+                    value={formData.toTime}
+                    onChange={(e) => handleToTimeChange(e.target.value)}
+                    onFocus={() => setSelectingFor('to')}
+                    disabled={!formData.toDate}
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white text-gray-900 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  >
+                    {hourOptions.map(option => (
+                      <option 
+                        key={option.value} 
+                        value={option.value}
+                        disabled={isHourBlocked(option.value, 'to')}
+                      >
+                        {option.label} {isHourBlocked(option.value, 'to') ? '(Booked)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Duration Display */}
+                {formData.fromDate && formData.toDate && duration >= 0 && (
+                  <div className={`border rounded-lg p-3 ${duration >= 6 ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-600">Duration:</span>
+                      <span className="text-sm font-semibold text-gray-900">
+                        {duration === 0 ? '0 hours (Select different times)' : formatDuration(duration)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Duration Warning */}
+                {duration >= 0 && duration < 6 && formData.fromDate && formData.toDate && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                     <div className="flex items-start gap-2">
-                      <FiClock className="w-4 h-4 text-blue-600 mt-0.5" />
+                      <FiAlertCircle className="w-4 h-4 text-amber-600 mt-0.5" />
                       <div className="flex-1">
-                        <p className="text-sm font-medium text-blue-900">Booking Period</p>
-                        <p className="text-sm text-blue-700 mt-1">
-                          {formatTimeRange(formData.startTime)}
+                        <p className="text-sm font-medium text-amber-900">
+                          {duration === 0 ? 'Invalid Time Selection' : 'Minimum Duration Not Met'}
+                        </p>
+                        <p className="text-xs text-amber-700 mt-1">
+                          {duration === 0 
+                            ? 'Please select a different To Time or To Date. From and To cannot be the same.'
+                            : `You need at least ${6 - duration} more hour(s). Minimum booking is 6 hours.`
+                          }
                         </p>
                       </div>
                     </div>
                   </div>
                 )}
 
-                {bookedRanges.length > 0 && formData.date && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                {/* General Error */}
+                {errors.general && (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-3">
                     <div className="flex items-start gap-2">
-                      <FiAlertCircle className="w-4 h-4 text-amber-600 mt-0.5" />
-                      <div className="flex-1">
-                        <p className="text-sm font-medium text-amber-900">Already Booked Times</p>
-                        <div className="mt-2 space-y-1">
-                          {bookedRanges.map((range, index) => (
-                            <p key={index} className="text-xs text-amber-700">
-                              • {formatTimeRange(range.startTime)}
-                            </p>
-                          ))}
-                        </div>
-                      </div>
+                      <FiAlertCircle className="w-4 h-4 text-red-600 mt-0.5" />
+                      <p className="text-sm text-red-800">{errors.general}</p>
                     </div>
                   </div>
                 )}
 
-                {formData.startTime && (
+                {/* Cost Breakdown */}
+                {costBreakdown && duration >= 6 && (
                   <div className="bg-gradient-to-br from-primary-50 to-primary-100 p-5 rounded-xl border border-primary-200">
                     <div className="space-y-2 mb-4">
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-600">Duration:</span>
-                        <span className="font-semibold text-gray-900">12 hours</span>
+                        <span className="font-semibold text-gray-900">{formatDuration(duration)}</span>
                       </div>
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-600">Price:</span>
-                        <span className="font-semibold text-gray-900">₹{car.pricePerSlot.toLocaleString()}</span>
-                      </div>
+                      
+                      {costBreakdown.slots24Hour > 0 && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">{costBreakdown.slots24Hour} × 24hr slots:</span>
+                          <span className="font-semibold text-gray-900">₹{costBreakdown.cost24Hour.toLocaleString()}</span>
+                        </div>
+                      )}
+                      
+                      {costBreakdown.slots12Hour > 0 && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">{costBreakdown.slots12Hour} × 12hr slots:</span>
+                          <span className="font-semibold text-gray-900">₹{costBreakdown.cost12Hour.toLocaleString()}</span>
+                        </div>
+                      )}
                     </div>
                     <div className="border-t border-primary-200 pt-3">
                       <div className="flex justify-between items-center">
                         <span className="font-bold text-gray-900">Total:</span>
                         <span className="text-2xl font-bold text-primary-600">
-                          ₹{calculateTotal().toLocaleString()}
+                          ₹{costBreakdown.subtotal.toLocaleString()}
                         </span>
                       </div>
                     </div>
                   </div>
                 )}
 
+                {/* Sign In Required Message */}
                 {!user && (
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                     <div className="flex items-start gap-2">
@@ -352,7 +560,7 @@ const CarDetails = () => {
                   fullWidth
                   size="lg"
                   onClick={handleProceedToPayment}
-                  disabled={!formData.date || !formData.startTime}
+                  disabled={!formData.fromDate || !formData.toDate || duration < 6}
                   className="gradient-primary text-white shadow-soft mt-6"
                 >
                   {!user ? 'Sign In to Book' : 'Proceed to Payment'}

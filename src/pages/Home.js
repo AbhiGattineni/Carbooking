@@ -146,9 +146,10 @@ const Home = () => {
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-0 pt-3 sm:pt-4 border-t border-gray-100">
                       <div>
                         <p className="text-xl sm:text-2xl font-bold text-primary-600">
-                          ₹{car.pricePerSlot.toLocaleString()}
+                          ₹{car.price12Hour.toLocaleString()}
                         </p>
                         <p className="text-xs text-gray-500">per 12-hour slot</p>
+                        <p className="text-xs text-gray-400 mt-0.5">₹{car.price24Hour.toLocaleString()} / 24hrs</p>
                       </div>
                       <Button 
                         size="sm" 

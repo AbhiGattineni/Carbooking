@@ -1,77 +1,87 @@
 import React from 'react';
 import { FiClock } from 'react-icons/fi';
-import { getAvailableTimeSlots, formatTimeRange } from '../data/carsData';
+import { getBlockedHoursForDate } from '../data/carsData';
 
-const HourlyView = ({ carId, date, selectedTime, onTimeSelect }) => {
+const HourlyView = ({ carId, date }) => {
   if (!date) {
     return (
       <div className="bg-white rounded-xl border border-gray-200 p-6 text-center">
         <FiClock className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-        <p className="text-gray-500">Please select a date to view available time slots</p>
+        <p className="text-gray-500">Please select a date to view hourly availability</p>
       </div>
     );
   }
 
-  const availableSlots = getAvailableTimeSlots(carId, date);
+  const blockedHours = getBlockedHoursForDate(carId, date);
+  
+  // Check if an hour is blocked
+  const isHourBlocked = (hour) => {
+    return blockedHours.some(range => hour >= range.from && hour < range.to);
+  };
 
-  if (availableSlots.length === 0) {
-    return (
-      <div className="bg-white rounded-xl border border-red-200 p-6 text-center bg-red-50">
-        <FiClock className="w-12 h-12 text-red-300 mx-auto mb-3" />
-        <p className="text-red-600 font-medium">No available time slots for this date</p>
-        <p className="text-red-500 text-sm mt-2">Please select another date</p>
-      </div>
-    );
-  }
+  // Generate all 24 hours
+  const hours = Array.from({ length: 24 }, (_, i) => i);
 
-  const formatTimeForDisplay = (time) => {
-    const [hours, minutes] = time.split(':').map(Number);
-    const period = hours >= 12 ? 'PM' : 'AM';
-    const hour12 = hours % 12 || 12;
-    return `${hour12}:${String(minutes).padStart(2, '0')} ${period}`;
+  const formatHourForDisplay = (hour) => {
+    const period = hour >= 12 ? 'PM' : 'AM';
+    const hour12 = hour % 12 || 12;
+    return `${hour12}:00 ${period}`;
   };
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
       <div className="flex items-center gap-2 mb-3 sm:mb-4">
         <FiClock className="w-4 h-4 sm:w-5 sm:h-5 text-primary-600" />
-        <h3 className="text-base sm:text-lg font-bold text-gray-900">Available Time Slots</h3>
+        <h3 className="text-base sm:text-lg font-bold text-gray-900">Hourly Availability</h3>
       </div>
       <p className="text-xs sm:text-sm text-gray-600 mb-3 sm:mb-4">
-        Select a start time (12-hour booking duration)
+        View available and booked hours for the selected date
       </p>
       
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-3">
-        {availableSlots.map((time) => {
-          const isSelected = selectedTime === time;
-          const timeRange = formatTimeRange(time);
+      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
+        {hours.map((hour) => {
+          const blocked = isHourBlocked(hour);
           
           return (
-            <button
-              key={time}
-              onClick={() => onTimeSelect(time)}
-              className={`p-2.5 sm:p-3 rounded-lg border-2 transition-all text-left active:scale-95 ${
-                isSelected
-                  ? 'border-primary-500 bg-primary-50 text-primary-900 shadow-md'
-                  : 'border-gray-200 bg-white hover:border-primary-300 hover:bg-primary-50 text-gray-700'
+            <div
+              key={hour}
+              className={`p-2 sm:p-2.5 rounded-lg border-2 text-center text-xs sm:text-sm font-medium h-14 sm:h-16 flex flex-col items-center justify-center ${
+                blocked
+                  ? 'border-red-200 bg-red-50 text-red-600'
+                  : 'border-green-200 bg-green-50 text-green-700'
               }`}
             >
-              <div className="font-semibold text-xs sm:text-sm">{formatTimeForDisplay(time)}</div>
-              <div className="text-xs text-gray-500 mt-0.5 sm:mt-1">12 hours</div>
-            </button>
+              <div className="font-semibold">{formatHourForDisplay(hour)}</div>
+            </div>
           );
         })}
       </div>
 
-      {selectedTime && (
-        <div className="mt-3 sm:mt-4 p-2.5 sm:p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-xs sm:text-sm font-medium text-blue-900">Selected Time Slot:</p>
-          <p className="text-xs sm:text-sm text-blue-700 mt-1">{formatTimeRange(selectedTime)}</p>
+      {blockedHours.length > 0 && (
+        <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+          <p className="text-xs font-medium text-amber-900 mb-1">Booked Hours on This Date:</p>
+          <div className="text-xs text-amber-700">
+            {blockedHours.map((range, index) => (
+              <div key={index}>
+                • {formatHourForDisplay(range.from)} - {formatHourForDisplay(range.to)}
+              </div>
+            ))}
+          </div>
         </div>
       )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex items-center gap-2">
+          <div className="w-3 h-3 rounded border-2 border-green-200 bg-green-50"></div>
+          <span className="text-gray-600">Available</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-3 h-3 rounded border-2 border-red-200 bg-red-50"></div>
+          <span className="text-gray-600">Booked</span>
+        </div>
+      </div>
     </div>
   );
 };
 
 export default HourlyView;
-

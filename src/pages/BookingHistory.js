@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { FiCalendar, FiClock, FiMapPin, FiDollarSign, FiCheckCircle, FiXCircle, FiClock as FiClockIcon } from 'react-icons/fi';
-import { bookingsData } from '../data/carsData';
-import { carsData } from '../data/carsData';
-import { formatTimeRange } from '../data/carsData';
+import { bookingsData, carsData, formatDateTime, formatDuration } from '../data/carsData';
 import { Card, Loading } from '../components/common';
 import Navbar from '../components/Navbar';
 
@@ -34,17 +32,17 @@ const BookingHistory = () => {
                  booking.userId === 'user1'; // Fallback for demo
         })
         .map(booking => {
-          // Find the car details
-          const car = carsData.find(c => c.id === booking.carId);
+          // Use carDetails if available (new structure), otherwise fetch from carsData (old structure)
+          const car = booking.carDetails || carsData.find(c => c.id === booking.carId);
           return {
             ...booking,
             car: car || null
           };
         })
         .sort((a, b) => {
-          // Sort by date (newest first)
-          const dateA = new Date(a.date);
-          const dateB = new Date(b.date);
+          // Sort by date (newest first) - use fromDateTime for new structure, date for old
+          const dateA = new Date(a.fromDateTime || a.date || a.createdAt);
+          const dateB = new Date(b.fromDateTime || b.date || b.createdAt);
           return dateB - dateA;
         });
       
@@ -53,14 +51,17 @@ const BookingHistory = () => {
     setLoading(false);
   }, []);
 
-  const getStatusBadge = (status, date) => {
-    const bookingDate = new Date(date);
+  const getStatusBadge = (status, dateOrDateTime) => {
+    if (!dateOrDateTime) return null;
+    
+    const bookingDate = new Date(dateOrDateTime);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    bookingDate.setHours(0, 0, 0, 0);
+    const bookingDateOnly = new Date(bookingDate);
+    bookingDateOnly.setHours(0, 0, 0, 0);
     
-    const isPast = bookingDate < today;
-    const isToday = bookingDate.getTime() === today.getTime();
+    const isPast = bookingDateOnly < today;
+    const isToday = bookingDateOnly.getTime() === today.getTime();
     
     if (status === 'cancelled') {
       return (
@@ -185,7 +186,7 @@ const BookingHistory = () => {
                           </h3>
                         )}
                         <div className="mt-2">
-                          {getStatusBadge(booking.status, booking.date)}
+                          {getStatusBadge(booking.status, booking.fromDateTime || booking.date)}
                         </div>
                       </div>
                       <div className="text-left md:text-right">
@@ -199,10 +200,19 @@ const BookingHistory = () => {
                         <div className="w-10 h-10 bg-primary-50 rounded-lg flex items-center justify-center flex-shrink-0">
                           <FiCalendar className="w-5 h-5 text-primary-600" />
                         </div>
-                        <div>
-                          <p className="text-sm text-gray-500 mb-1">Booking Date</p>
-                          <p className="font-semibold text-gray-900">{formatDate(booking.date)}</p>
-                        </div>
+                        {booking.fromDateTime ? (
+                          <div>
+                            <p className="text-sm text-gray-500 mb-1">Booking Duration</p>
+                            <p className="font-semibold text-gray-900 text-sm">
+                              {booking.duration || 'N/A'}
+                            </p>
+                          </div>
+                        ) : booking.date ? (
+                          <div>
+                            <p className="text-sm text-gray-500 mb-1">Booking Date</p>
+                            <p className="font-semibold text-gray-900">{formatDate(booking.date)}</p>
+                          </div>
+                        ) : null}
                       </div>
 
                       <div className="flex items-start gap-3">
@@ -210,9 +220,19 @@ const BookingHistory = () => {
                           <FiClock className="w-5 h-5 text-blue-600" />
                         </div>
                         <div>
-                          <p className="text-sm text-gray-500 mb-1">Time Slot</p>
-                          <p className="font-semibold text-gray-900">
-                            {formatTimeRange(booking.startTime)}
+                          <p className="text-sm text-gray-500 mb-1">Booking Period</p>
+                          <p className="font-semibold text-gray-900 text-sm">
+                            {booking.fromDateTime ? (
+                              <>
+                                {formatDateTime(booking.fromDateTime)}
+                                <br />
+                                <span className="text-gray-600">to</span>
+                                <br />
+                                {formatDateTime(booking.toDateTime)}
+                              </>
+                            ) : (
+                              'Details not available'
+                            )}
                           </p>
                         </div>
                       </div>
@@ -226,7 +246,7 @@ const BookingHistory = () => {
                             <span className="text-sm">Total Amount</span>
                           </div>
                           <span className="text-xl font-bold text-primary-600">
-                            ₹{booking.car.pricePerSlot.toLocaleString()}
+                            ₹{(booking.totalAmount || booking.subtotal || 0).toLocaleString()}
                           </span>
                         </div>
                       </div>

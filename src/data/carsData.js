@@ -8,7 +8,8 @@ export const carsData = [
     brand: 'Toyota',
     model: 'Camry 2024',
     image: 'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=800',
-    pricePerSlot: 1500, // Price per 12-hour slot
+    price12Hour: 1500, // Price per 12-hour slot
+    price24Hour: 2800, // Price per 24-hour slot (discounted from 2x12hr)
     fuelType: 'Petrol',
     transmission: 'Automatic',
     seats: 5,
@@ -25,7 +26,8 @@ export const carsData = [
     brand: 'Honda',
     model: 'City VX',
     image: 'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=800',
-    pricePerSlot: 1300,
+    price12Hour: 1300,
+    price24Hour: 2400,
     fuelType: 'Petrol',
     transmission: 'Automatic',
     seats: 5,
@@ -42,7 +44,8 @@ export const carsData = [
     brand: 'Hyundai',
     model: 'Creta SX',
     image: 'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=800',
-    pricePerSlot: 1700,
+    price12Hour: 1700,
+    price24Hour: 3200,
     fuelType: 'Diesel',
     transmission: 'Automatic',
     seats: 5,
@@ -59,7 +62,8 @@ export const carsData = [
     brand: 'Maruti',
     model: 'Swift ZXI',
     image: 'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=800',
-    pricePerSlot: 1100,
+    price12Hour: 1100,
+    price24Hour: 2000,
     fuelType: 'Petrol',
     transmission: 'Manual',
     seats: 5,
@@ -76,7 +80,8 @@ export const carsData = [
     brand: 'Mahindra',
     model: 'XUV700 AX7',
     image: 'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=800',
-    pricePerSlot: 2200,
+    price12Hour: 2200,
+    price24Hour: 4000,
     fuelType: 'Diesel',
     transmission: 'Automatic',
     seats: 7,
@@ -93,7 +98,8 @@ export const carsData = [
     brand: 'Tata',
     model: 'Nexon XZ+',
     image: 'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=800',
-    pricePerSlot: 1400,
+    price12Hour: 1400,
+    price24Hour: 2600,
     fuelType: 'Electric',
     transmission: 'Automatic',
     seats: 5,
@@ -106,87 +112,209 @@ export const carsData = [
   }
 ];
 
-// Sample bookings data structure (for time range blocking)
-// Each booking is 12 hours starting from startTime
+// Sample bookings data structure (for date-time range blocking)
+// Bookings now support flexible duration with from/to timestamps
 export const bookingsData = [
-  {
-    id: 'b1',
-    carId: '1',
-    userId: 'user1',
-    date: '2024-12-20',
-    startTime: '10:00', // Start time
-    endTime: '22:00',   // Automatically calculated as startTime + 12 hours
-    status: 'confirmed'
-  },
-  {
-    id: 'b2',
-    carId: '1',
-    userId: 'user2',
-    date: '2024-12-21',
-    startTime: '14:00',
-    endTime: '02:00', // Next day
-    status: 'confirmed'
-  },
-  {
-    id: 'b3',
-    carId: '2',
-    userId: 'user3',
-    date: '2024-12-21',
-    startTime: '08:00',
-    endTime: '20:00',
-    status: 'confirmed'
-  }
+  // Bookings will be added as users make them
 ];
 
-// Helper function to calculate end time (12 hours after start time)
-export const calculateEndTime = (startTime) => {
-  const [hours, minutes] = startTime.split(':').map(Number);
-  let endHours = hours + 12;
-  const isNextDay = endHours >= 24;
-  
-  if (endHours >= 24) {
-    endHours = endHours - 24;
-  }
-  
-  const endTime = `${String(endHours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-  return { endTime, isNextDay };
-};
-
-// Helper function to check if time ranges overlap
-const doTimeRangesOverlap = (start1, end1, start2, end2, date1, date2) => {
-  // Convert times to minutes for easier comparison
-  const timeToMinutes = (time, isNextDay = false) => {
-    const [hours, minutes] = time.split(':').map(Number);
-    return (hours * 60 + minutes) + (isNextDay ? 24 * 60 : 0);
+/**
+ * Add a new booking
+ * @param {object} booking - Booking object with all details
+ * @returns {string} - Booking ID
+ */
+export const addBooking = (booking) => {
+  const newBooking = {
+    id: `BK${Date.now()}`,
+    ...booking,
+    status: 'confirmed',
+    createdAt: new Date().toISOString()
   };
+  bookingsData.push(newBooking);
   
-  // If dates are different, no overlap
-  if (date1 !== date2) {
-    return false;
+  // Save to localStorage for persistence
+  try {
+    localStorage.setItem('bookings', JSON.stringify(bookingsData));
+  } catch (error) {
+    console.error('Error saving booking to localStorage:', error);
   }
   
-  // Check if end time goes to next day
-  const start1Minutes = timeToMinutes(start1);
-  const end1Info = calculateEndTime(start1);
-  const end1Minutes = timeToMinutes(end1Info.endTime, end1Info.isNextDay);
-  
-  const start2Minutes = timeToMinutes(start2);
-  const end2Info = calculateEndTime(start2);
-  const end2Minutes = timeToMinutes(end2Info.endTime, end2Info.isNextDay);
-  
-  // Check for overlap
-  return (start1Minutes < end2Minutes && end1Minutes > start2Minutes);
+  return newBooking.id;
 };
 
-// Helper function to check if a time slot is available
-export const isTimeSlotAvailable = (carId, date, startTime) => {
+/**
+ * Load bookings from localStorage on app start
+ */
+export const loadBookingsFromStorage = () => {
+  try {
+    const stored = localStorage.getItem('bookings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      // Clear existing and add stored bookings
+      bookingsData.length = 0;
+      bookingsData.push(...parsed);
+    }
+  } catch (error) {
+    console.error('Error loading bookings from localStorage:', error);
+  }
+};
+
+// Load bookings when module is imported
+loadBookingsFromStorage();
+
+// ==================== BOOKING CALCULATION FUNCTIONS ====================
+
+/**
+ * Calculate booking duration in hours
+ * @param {string} fromDateTime - ISO format datetime string
+ * @param {string} toDateTime - ISO format datetime string
+ * @returns {number} - Total hours
+ */
+export const calculateDurationHours = (fromDateTime, toDateTime) => {
+  const from = new Date(fromDateTime);
+  const to = new Date(toDateTime);
+  const diffMs = to - from;
+  const diffHours = diffMs / (1000 * 60 * 60);
+  return Math.max(0, diffHours);
+};
+
+/**
+ * Calculate booking cost with breakdown
+ * @param {number} totalHours - Total booking duration in hours
+ * @param {number} price12Hour - 12-hour slot price
+ * @param {number} price24Hour - 24-hour slot price
+ * @returns {object} - Cost breakdown
+ */
+export const calculateBookingCost = (totalHours, price12Hour, price24Hour) => {
+  // Minimum 6 hours
+  if (totalHours < 6) {
+    return {
+      totalHours: 0,
+      slots24Hour: 0,
+      slots12Hour: 0,
+      remainingHours: 0,
+      subtotal: 0,
+      breakdown: 'Minimum 6 hours required'
+    };
+  }
+
+  let remainingHours = totalHours;
+  let slots24Hour = 0;
+  let slots12Hour = 0;
+
+  // Calculate full 24-hour slots
+  slots24Hour = Math.floor(remainingHours / 24);
+  remainingHours = remainingHours % 24;
+
+  // Calculate remaining hours pricing
+  // 1-12 hours = 1 x 12-hour slot
+  // 13-24 hours = 1 x 24-hour slot
+  if (remainingHours > 0) {
+    if (remainingHours <= 12) {
+      slots12Hour = 1;
+    } else {
+      // More than 12 hours remaining, charge as 24-hour slot
+      slots24Hour += 1;
+      remainingHours = 0;
+    }
+  }
+
+  const cost24Hour = slots24Hour * price24Hour;
+  const cost12Hour = slots12Hour * price12Hour;
+  const subtotal = cost24Hour + cost12Hour;
+
+  return {
+    totalHours,
+    slots24Hour,
+    slots12Hour,
+    remainingHours,
+    cost24Hour,
+    cost12Hour,
+    subtotal,
+    breakdown: generateBreakdownText(slots24Hour, slots12Hour, price24Hour, price12Hour)
+  };
+};
+
+/**
+ * Generate human-readable breakdown text
+ */
+const generateBreakdownText = (slots24Hour, slots12Hour, price24Hour, price12Hour) => {
+  const parts = [];
+  
+  if (slots24Hour > 0) {
+    parts.push(`${slots24Hour} × 24hr slot (₹${price24Hour.toLocaleString()} each) = ₹${(slots24Hour * price24Hour).toLocaleString()}`);
+  }
+  
+  if (slots12Hour > 0) {
+    parts.push(`${slots12Hour} × 12hr slot (₹${price12Hour.toLocaleString()} each) = ₹${(slots12Hour * price12Hour).toLocaleString()}`);
+  }
+  
+  return parts.join(' + ');
+};
+
+/**
+ * Format duration in human-readable format
+ * @param {number} hours - Total hours
+ * @returns {string} - Formatted duration
+ */
+export const formatDuration = (hours) => {
+  if (hours < 1) {
+    return '0 hours';
+  }
+  
+  const days = Math.floor(hours / 24);
+  const remainingHours = Math.floor(hours % 24);
+  
+  const parts = [];
+  if (days > 0) {
+    parts.push(`${days} day${days !== 1 ? 's' : ''}`);
+  }
+  if (remainingHours > 0) {
+    parts.push(`${remainingHours} hour${remainingHours !== 1 ? 's' : ''}`);
+  }
+  
+  return parts.join(' ');
+};
+
+// ==================== AVAILABILITY CHECKING FUNCTIONS ====================
+
+/**
+ * Check if date-time ranges overlap
+ * @param {string} start1 - First range start (ISO datetime)
+ * @param {string} end1 - First range end (ISO datetime)
+ * @param {string} start2 - Second range start (ISO datetime)
+ * @param {string} end2 - Second range end (ISO datetime)
+ * @returns {boolean} - True if ranges overlap
+ */
+export const doDateTimeRangesOverlap = (start1, end1, start2, end2) => {
+  const s1 = new Date(start1).getTime();
+  const e1 = new Date(end1).getTime();
+  const s2 = new Date(start2).getTime();
+  const e2 = new Date(end2).getTime();
+  
+  // Check for overlap: start1 < end2 AND end1 > start2
+  return s1 < e2 && e1 > s2;
+};
+
+/**
+ * Check if a car is available for the requested date-time range
+ * @param {string} carId - Car ID
+ * @param {string} fromDateTime - Start datetime (ISO format)
+ * @param {string} toDateTime - End datetime (ISO format)
+ * @param {string} excludeBookingId - Booking ID to exclude (for editing)
+ * @returns {boolean} - True if available
+ */
+export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId = null) => {
   const bookings = bookingsData.filter(
-    booking => booking.carId === carId && booking.status === 'confirmed'
+    booking => 
+      booking.carId === carId && 
+      booking.status === 'confirmed' &&
+      booking.id !== excludeBookingId
   );
   
-  // Check if the requested time overlaps with any existing booking
+  // Check if requested range overlaps with any existing booking
   for (const booking of bookings) {
-    if (doTimeRangesOverlap(startTime, '', booking.startTime, '', date, booking.date)) {
+    if (doDateTimeRangesOverlap(fromDateTime, toDateTime, booking.fromDateTime, booking.toDateTime)) {
       return false;
     }
   }
@@ -194,72 +322,215 @@ export const isTimeSlotAvailable = (carId, date, startTime) => {
   return true;
 };
 
-// Helper function to get all booked time ranges for a specific date
-export const getBookedTimeRanges = (carId, date) => {
-  const bookings = bookingsData.filter(
-    booking => booking.carId === carId && 
-               booking.date === date && 
-               booking.status === 'confirmed'
-  );
+/**
+ * Get all bookings for a specific car on a specific date
+ * @param {string} carId - Car ID
+ * @param {string} date - Date in YYYY-MM-DD format
+ * @returns {Array} - Array of bookings
+ */
+export const getBookingsForDate = (carId, date) => {
+  // Work entirely in IST timezone
+  // Convert target date to IST timestamp for comparison
+  const targetDateIST = `${date}T00:00:00+05:30`;
+  const nextDayDate = new Date(date);
+  nextDayDate.setDate(nextDayDate.getDate() + 1);
+  const nextDayIST = `${nextDayDate.toISOString().split('T')[0]}T00:00:00+05:30`;
   
-  return bookings.map(booking => ({
-    startTime: booking.startTime,
-    endTime: booking.endTime,
-    isNextDay: calculateEndTime(booking.startTime).isNextDay
-  }));
+  const targetTime = new Date(targetDateIST).getTime();
+  const nextDayTime = new Date(nextDayIST).getTime();
+  
+  return bookingsData.filter(booking => {
+    if (booking.carId !== carId || booking.status !== 'confirmed') {
+      return false;
+    }
+    
+    const bookingStartTime = new Date(booking.fromDateTime).getTime();
+    const bookingEndTime = new Date(booking.toDateTime).getTime();
+    
+    // Check if booking overlaps with the target date
+    return bookingStartTime < nextDayTime && bookingEndTime > targetTime;
+  });
 };
 
-// Helper function to format time display
-export const formatTimeRange = (startTime) => {
-  const { endTime, isNextDay } = calculateEndTime(startTime);
+/**
+ * Get blocked hours for a specific date
+ * @param {string} carId - Car ID
+ * @param {string} date - Date in YYYY-MM-DD format
+ * @returns {Array} - Array of blocked hour ranges [{from: hour, to: hour}]
+ */
+export const getBlockedHoursForDate = (carId, date) => {
+  const bookings = getBookingsForDate(carId, date);
+  const blockedRanges = [];
   
-  // Convert 24-hour to 12-hour format
-  const format12Hour = (time) => {
-    const [hours, minutes] = time.split(':').map(Number);
-    const period = hours >= 12 ? 'PM' : 'AM';
-    const hour12 = hours % 12 || 12;
-    return `${hour12}:${String(minutes).padStart(2, '0')} ${period}`;
-  };
+  // Work entirely in IST - create IST timestamp strings for comparison
+  const targetDateIST = `${date}T00:00:00+05:30`;
+  const nextDayDate = new Date(date);
+  nextDayDate.setDate(nextDayDate.getDate() + 1);
+  const nextDayIST = `${nextDayDate.toISOString().split('T')[0]}T00:00:00+05:30`;
   
-  const startFormatted = format12Hour(startTime);
-  const endFormatted = format12Hour(endTime);
+  const targetTime = new Date(targetDateIST).getTime();
+  const nextDayTime = new Date(nextDayIST).getTime();
   
-  return isNextDay 
-    ? `${startFormatted} - ${endFormatted} (next day)` 
-    : `${startFormatted} - ${endFormatted}`;
+  bookings.forEach(booking => {
+    const bookingStartTime = new Date(booking.fromDateTime).getTime();
+    const bookingEndTime = new Date(booking.toDateTime).getTime();
+    
+    // Get hours in IST timezone by parsing the ISO string directly
+    // Extract hour from "YYYY-MM-DDTHH:MM:SS+05:30" format
+    const startHourIST = parseInt(booking.fromDateTime.split('T')[1].split(':')[0]);
+    const endHourIST = parseInt(booking.toDateTime.split('T')[1].split(':')[0]);
+    
+    // Also get the date parts to check if booking spans across target date
+    const bookingStartDate = booking.fromDateTime.split('T')[0];
+    const bookingEndDate = booking.toDateTime.split('T')[0];
+    
+    // Calculate which hours of the target date are blocked
+    let startHour, endHour;
+    
+    if (bookingStartDate < date) {
+      // Booking started before target date, so entire morning is blocked
+      startHour = 0;
+    } else if (bookingStartDate === date) {
+      // Booking starts on target date
+      startHour = startHourIST;
+    } else {
+      // Booking starts after target date, skip
+      return;
+    }
+    
+    if (bookingEndDate > date) {
+      // Booking extends past target date, so entire evening is blocked
+      endHour = 24;
+    } else if (bookingEndDate === date) {
+      // Booking ends on target date
+      endHour = endHourIST;
+    } else {
+      // Booking ended before target date, skip
+      return;
+    }
+    
+    blockedRanges.push({
+      from: startHour,
+      to: endHour,
+      bookingId: booking.id
+    });
+  });
+  
+  return blockedRanges;
 };
 
-// Helper function to check if a date has any available time slots
-export const hasAvailableSlots = (carId, date) => {
-  // Generate all possible 12-hour slots for a day (every hour from 00:00 to 12:00)
-  // Since each booking is 12 hours, we can start at 00:00, 01:00, ..., 12:00
-  const possibleStartTimes = [];
-  for (let hour = 0; hour <= 12; hour++) {
-    possibleStartTimes.push(`${String(hour).padStart(2, '0')}:00`);
+/**
+ * Check if a specific date has any availability
+ * @param {string} carId - Car ID
+ * @param {string} date - Date in YYYY-MM-DD format
+ * @returns {boolean} - True if date has any availability
+ */
+export const hasAvailabilityOnDate = (carId, date) => {
+  const blockedRanges = getBlockedHoursForDate(carId, date);
+  
+  // If no bookings, date is available
+  if (blockedRanges.length === 0) {
+    return true;
   }
   
-  // Check if at least one time slot is available
-  return possibleStartTimes.some(startTime => isTimeSlotAvailable(carId, date, startTime));
-};
-
-// Helper function to get all available time slots for a specific date
-export const getAvailableTimeSlots = (carId, date) => {
-  const possibleStartTimes = [];
-  for (let hour = 0; hour <= 12; hour++) {
-    possibleStartTimes.push(`${String(hour).padStart(2, '0')}:00`);
+  // Check if entire day (0-24) is blocked
+  // Sort ranges by start time
+  const sortedRanges = blockedRanges.sort((a, b) => a.from - b.from);
+  
+  // Merge overlapping ranges
+  const mergedRanges = [];
+  let current = sortedRanges[0];
+  
+  for (let i = 1; i < sortedRanges.length; i++) {
+    if (sortedRanges[i].from <= current.to) {
+      // Overlapping, merge
+      current = {
+        from: current.from,
+        to: Math.max(current.to, sortedRanges[i].to)
+      };
+    } else {
+      mergedRanges.push(current);
+      current = sortedRanges[i];
+    }
+  }
+  mergedRanges.push(current);
+  
+  // Check if entire day is covered
+  if (mergedRanges.length === 1 && mergedRanges[0].from === 0 && mergedRanges[0].to === 24) {
+    return false;
   }
   
-  return possibleStartTimes.filter(startTime => isTimeSlotAvailable(carId, date, startTime));
+  return true;
 };
 
-// Helper function to get availability status for a date
-// Returns: 'available' (has slots), 'limited' (few slots), 'unavailable' (no slots)
+/**
+ * Get availability status for a date
+ * @param {string} carId - Car ID
+ * @param {string} date - Date in YYYY-MM-DD format
+ * @returns {string} - 'available', 'partial', or 'unavailable'
+ */
 export const getDateAvailabilityStatus = (carId, date) => {
-  const availableSlots = getAvailableTimeSlots(carId, date);
-  if (availableSlots.length === 0) {
-    return 'unavailable';
-  } else if (availableSlots.length <= 3) {
-    return 'limited';
+  const blockedRanges = getBlockedHoursForDate(carId, date);
+  
+  if (blockedRanges.length === 0) {
+    return 'available';
   }
-  return 'available';
+  
+  if (!hasAvailabilityOnDate(carId, date)) {
+    return 'unavailable';
+  }
+  
+  return 'partial';
+};
+
+// ==================== TIME/DATE FORMATTING FUNCTIONS ====================
+
+/**
+ * Format date-time for display in IST
+ * @param {string} dateTimeStr - ISO datetime string with timezone
+ * @returns {string} - Formatted string in IST
+ */
+export const formatDateTime = (dateTimeStr) => {
+  const dt = new Date(dateTimeStr);
+  return dt.toLocaleString('en-IN', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata' // Explicit IST timezone
+  });
+};
+
+/**
+ * Format date for display in IST
+ * @param {string} dateStr - Date string
+ * @returns {string} - Formatted date in IST
+ */
+export const formatDate = (dateStr) => {
+  const dt = new Date(dateStr);
+  return dt.toLocaleDateString('en-IN', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'Asia/Kolkata' // Explicit IST timezone
+  });
+};
+
+/**
+ * Combine date and time into a datetime string with IST timezone
+ * @param {string} date - Date in YYYY-MM-DD format  
+ * @param {string} time - Time in HH or HH:MM format
+ * @returns {string} - Datetime string with IST offset (YYYY-MM-DDTHH:MM:SS+05:30)
+ */
+export const combineDateAndTime = (date, time) => {
+  // Ensure time is in HH:MM format
+  const timeParts = time.includes(':') ? time.split(':') : [time, '00'];
+  const hours = timeParts[0].padStart(2, '0');
+  const minutes = timeParts[1] ? timeParts[1].padStart(2, '0') : '00';
+  
+  // Return datetime string WITH IST timezone offset to prevent any shifting
+  // Format: YYYY-MM-DDTHH:MM:SS+05:30 (IST offset)
+  return `${date}T${hours}:${minutes}:00+05:30`;
 };

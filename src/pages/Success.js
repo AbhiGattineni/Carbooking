@@ -4,12 +4,13 @@ import { FiCheckCircle, FiCalendar, FiClock, FiDownload } from 'react-icons/fi';
 import { Card, Button } from '../components/common';
 import LicenseUpload from '../components/LicenseUpload';
 import Navbar from '../components/Navbar';
+import { formatDateTime } from '../data/carsData';
 
 const Success = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [bookingData, setBookingData] = useState(null);
-  const [bookingId] = useState(`BK${Date.now()}`);
+  const [bookingId, setBookingId] = useState('');
   const [showLicenseUpload, setShowLicenseUpload] = useState(true);
   const [licenseUploaded, setLicenseUploaded] = useState(false);
 
@@ -19,6 +20,7 @@ const Success = () => {
       return;
     }
     setBookingData(location.state);
+    setBookingId(location.state.bookingId || `BK${Date.now()}`);
   }, [location, navigate]);
 
   const handleLicenseUpload = (data) => {
@@ -36,12 +38,12 @@ const Success = () => {
     return null;
   }
 
-  const { car, date, startTime, endTime, isNextDay, timeRangeDisplay, totalAmount } = bookingData;
+  const { car, fromDateTime, toDateTime, duration, durationHours, costBreakdown, totalAmount, finalTotal: savedFinalTotal } = bookingData;
 
   const subtotal = totalAmount || 0;
   const gst = subtotal * 0.18;
   const serviceCharge = 200;
-  const finalTotal = subtotal + gst + serviceCharge;
+  const finalTotal = savedFinalTotal || (subtotal + gst + serviceCharge);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
@@ -89,24 +91,30 @@ const Success = () => {
                 <div>
                   <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
                     <FiCalendar className="w-4 h-4" />
-                    <span>Booking Date</span>
+                    <span>From</span>
                   </div>
-                  <p className="font-semibold text-gray-900">
-                    {new Date(date).toLocaleDateString('en-IN', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric'
-                    })}
-                  </p>
+                  <p className="font-semibold text-gray-900">{formatDateTime(fromDateTime)}</p>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
+                    <FiCalendar className="w-4 h-4" />
+                    <span>To</span>
+                  </div>
+                  <p className="font-semibold text-gray-900">{formatDateTime(toDateTime)}</p>
                 </div>
                 <div>
                   <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
                     <FiClock className="w-4 h-4" />
-                    <span>Time Slot</span>
+                    <span>Duration</span>
                   </div>
-                  <p className="font-semibold text-gray-900">{timeRangeDisplay}</p>
-                  <p className="text-sm text-gray-600">12-hour duration</p>
+                  <p className="font-semibold text-gray-900">{duration}</p>
+                  {costBreakdown && (
+                    <p className="text-sm text-gray-600 mt-1">
+                      {costBreakdown.slots24Hour > 0 && `${costBreakdown.slots24Hour} × 24hr`}
+                      {costBreakdown.slots24Hour > 0 && costBreakdown.slots12Hour > 0 && ' + '}
+                      {costBreakdown.slots12Hour > 0 && `${costBreakdown.slots12Hour} × 12hr`}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -117,7 +125,7 @@ const Success = () => {
                     ₹{finalTotal.toFixed(2)}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 mt-1">1 slot (12 hours)</p>
+                <p className="text-xs text-gray-500 mt-1">{duration}</p>
               </div>
             </Card>
 

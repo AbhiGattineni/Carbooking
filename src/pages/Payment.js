@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { FiCreditCard, FiCalendar, FiClock, FiShield } from 'react-icons/fi';
 import { Card, Button, Loading } from '../components/common';
 import Navbar from '../components/Navbar';
+import { formatDateTime, addBooking } from '../data/carsData';
 
 const Payment = () => {
   const location = useLocation();
@@ -21,8 +22,42 @@ const Payment = () => {
 
   const handlePayment = async () => {
     setIsProcessing(true);
+    
+    // Get user info
+    const userData = localStorage.getItem('user');
+    const user = userData ? JSON.parse(userData) : null;
+    
+    // Simulate payment processing
     setTimeout(() => {
-      navigate('/success', { state: bookingData });
+      // Save the booking
+      const bookingId = addBooking({
+        carId: car.id,
+        userId: user?.uid || user?.email || 'guest',
+        fromDateTime,
+        toDateTime,
+        duration,
+        durationHours,
+        costBreakdown,
+        subtotal: totalAmount,
+        gst,
+        serviceCharge,
+        totalAmount: finalTotal,
+        carDetails: {
+          name: car.name,
+          brand: car.brand,
+          model: car.model,
+          image: car.image
+        }
+      });
+      
+      // Navigate to success page with booking ID
+      navigate('/success', { 
+        state: { 
+          ...bookingData, 
+          bookingId,
+          finalTotal 
+        } 
+      });
     }, 2000);
   };
 
@@ -30,7 +65,7 @@ const Payment = () => {
     return <Loading fullScreen text="Loading payment details..." />;
   }
 
-  const { car, date, startTime, endTime, isNextDay, timeRangeDisplay, totalAmount } = bookingData;
+  const { car, fromDateTime, toDateTime, duration, durationHours, costBreakdown, totalAmount } = bookingData;
 
   const subtotal = totalAmount || 0;
   const gst = subtotal * 0.18;
@@ -72,15 +107,18 @@ const Payment = () => {
                     <FiCalendar className="w-6 h-6 text-primary-600" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-sm text-gray-500 mb-1">Booking Date</p>
-                    <p className="font-semibold text-gray-900">
-                      {new Date(date).toLocaleDateString('en-IN', {
-                        weekday: 'long',
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })}
-                    </p>
+                    <p className="text-sm text-gray-500 mb-1">From</p>
+                    <p className="font-semibold text-gray-900">{formatDateTime(fromDateTime)}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
+                    <FiCalendar className="w-6 h-6 text-primary-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm text-gray-500 mb-1">To</p>
+                    <p className="font-semibold text-gray-900">{formatDateTime(toDateTime)}</p>
                   </div>
                 </div>
 
@@ -89,9 +127,15 @@ const Payment = () => {
                     <FiClock className="w-6 h-6 text-primary-600" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-sm text-gray-500 mb-1">Time Slot</p>
-                    <p className="font-semibold text-gray-900">{timeRangeDisplay}</p>
-                    <p className="text-sm text-gray-600">12-hour duration</p>
+                    <p className="text-sm text-gray-500 mb-1">Duration</p>
+                    <p className="font-semibold text-gray-900">{duration}</p>
+                    {costBreakdown && (
+                      <p className="text-sm text-gray-600 mt-1">
+                        {costBreakdown.slots24Hour > 0 && `${costBreakdown.slots24Hour} × 24hr`}
+                        {costBreakdown.slots24Hour > 0 && costBreakdown.slots12Hour > 0 && ' + '}
+                        {costBreakdown.slots12Hour > 0 && `${costBreakdown.slots12Hour} × 12hr`}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
