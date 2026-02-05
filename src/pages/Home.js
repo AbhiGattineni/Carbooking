@@ -86,17 +86,10 @@ const Home = () => {
                   </Button>
                 </>
               ) : (
-                <>
-                  <Link to="/login" className="hidden sm:flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-primary-600 transition-colors">
-                    <FiUser className="w-5 h-5" />
-                    <span className="font-medium">Sign In</span>
-                  </Link>
-                  <Link to="/register">
-                    <Button className="gradient-primary text-white shadow-soft">
-                      Get Started
-                    </Button>
-                  </Link>
-                </>
+                <Link to="/login" className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-primary-600 transition-colors">
+                  <FiUser className="w-5 h-5" />
+                  <span className="font-medium">Sign In</span>
+                </Link>
               )}
             </div>
           </div>
@@ -247,38 +240,9 @@ const Home = () => {
       {/* Footer */}
       <footer className="bg-gray-900 text-white mt-12 sm:mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8">
-            <div>
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-8 h-8 bg-primary-500 rounded-lg"></div>
-                <span className="font-bold text-lg">CarBooking</span>
-              </div>
-              <p className="text-gray-400 text-sm">Your trusted partner for premium car rentals.</p>
-            </div>
-            <div>
-              <h4 className="font-semibold mb-4">Legal</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
-                <li>
-                  <Link to="/terms" className="hover:text-white transition-colors">
-                    Terms & Conditions
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/privacy" className="hover:text-white transition-colors">
-                    Privacy Policy
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/refund-cancellation" className="hover:text-white transition-colors">
-                    Refund & Cancellation
-                  </Link>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div className="border-t border-gray-800 mt-8 pt-8 text-center text-sm text-gray-400">
-            <p>&copy; 2024 CarBooking. All rights reserved.</p>
-            <p className="mt-2">PARENT GROUP | OWNED BY ANDDHEN</p>
+          <div className="text-center text-sm text-gray-400">
+            <p>&copy; 2026 CarBooking. All rights reserved.</p>
+            <p className="mt-2">DEVELOPED BY ANDDHEN GROUP</p>
           </div>
         </div>
       </footer>

@@ -24,7 +24,7 @@
   }
   
   .card-hover {
-    @apply transition-all duration-300 hover:shadow-medium hover:-translate-y-1;
+    @apply transition-all duration-300 hover:shadow-medium;
   }
 }
 
