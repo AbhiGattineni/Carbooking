@@ -106,7 +106,6 @@ const AdminCarAdd = () => {
         // Set existing images
         if (car.images && car.images.length > 0) {
           setExistingImages(car.images);
-          setImagePreviews(car.images);
         }
       }
     } catch (error) {
@@ -148,7 +147,8 @@ const AdminCarAdd = () => {
 
   const handleImageChange = (e) => {
     const files = Array.from(e.target.files);
-    const maxFiles = 5 - imageFiles.length;
+    const totalExisting = existingImages.length + imageFiles.length;
+    const maxFiles = 5 - totalExisting;
     const newFiles = files.slice(0, maxFiles);
     
     if (newFiles.length > 0) {
@@ -164,7 +164,11 @@ const AdminCarAdd = () => {
     }
   };
 
-  const removeImage = (index) => {
+  const removeExistingImage = (index) => {
+    setExistingImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const removeNewImage = (index) => {
     setImageFiles(prev => prev.filter((_, i) => i !== index));
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
@@ -360,37 +364,66 @@ const AdminCarAdd = () => {
         <Card className="p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Car Images</h3>
           
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            {imagePreviews.map((preview, index) => (
-              <div key={index} className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
-                <img src={preview} alt={`Preview ${index + 1}`} className="w-full h-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => removeImage(index)}
-                  className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
-                >
-                  <FiX size={14} />
-                </button>
+          {/* Existing Images */}
+          {isEditMode && existingImages.length > 0 && (
+            <div className="mb-4">
+              <h4 className="text-sm font-medium text-gray-700 mb-2">Current Images</h4>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                {existingImages.map((imageUrl, index) => (
+                  <div key={`existing-${index}`} className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
+                    <img src={imageUrl} alt={`Existing ${index + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removeExistingImage(index)}
+                      className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
+                    >
+                      <FiX size={14} />
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
-            
-            {imageFiles.length < 5 && (
-              <label className="aspect-video bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-primary-400 hover:bg-primary-50 transition-colors">
-                <FiUpload size={24} className="text-gray-400 mb-2" />
-                <span className="text-sm text-gray-500">Add Image</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  className="hidden"
-                  multiple
-                />
-              </label>
-            )}
-          </div>
+            </div>
+          )}
+          
+          {/* New Images */}
+          {imagePreviews.length > 0 && (
+            <div className="mb-4">
+              <h4 className="text-sm font-medium text-gray-700 mb-2">New Images to Upload</h4>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                {imagePreviews.map((preview, index) => (
+                  <div key={`new-${index}`} className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
+                    <img src={preview} alt={`New ${index + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removeNewImage(index)}
+                      className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
+                    >
+                      <FiX size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          {/* Upload Button */}
+          {(existingImages.length + imageFiles.length) < 5 && (
+            <label className="aspect-video bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-primary-400 hover:bg-primary-50 transition-colors">
+              <FiUpload size={24} className="text-gray-400 mb-2" />
+              <span className="text-sm text-gray-500">Add Image</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="hidden"
+                multiple
+              />
+            </label>
+          )}
           
           <p className="text-sm text-gray-500 mt-2">
-            Upload up to 5 images. First image will be the primary image.
+            Upload up to 5 images total. First image will be the primary image.
+            {isEditMode && ' Click X to remove unwanted images.'}
           </p>
         </Card>
 

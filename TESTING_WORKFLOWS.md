@@ -178,7 +178,31 @@ Access: Manage assigned company only
 | **Company Linking** | Car created | **Car has correct `companyId` field** | ☐ |
 | Car in List | After creation | New car appears in car list | ☐ |
 
-### 6.2 Car Required Fields
+### 6.2 Car Editing
+
+| Test Case | Steps | Expected Result | Status |
+|-----------|-------|-----------------|--------|
+| Load Edit Page | Admin clicks "Edit" on a car in All Cars list | Car edit page loads with existing data | ☐ |
+| Form Pre-populated | Check form fields | All fields show current car data | ☐ |
+| **Existing Images Display** | Check images section | **Current images shown under "Current Images" heading** | ☐ |
+| **Company Selector Disabled** | Check company selector | **Disabled with current company shown** | ☐ |
+| **Remove Existing Image** | Click X on an existing image | Image removed from display | ☐ |
+| **Add New Image** | Click "Add Image" and select file | New image shown under "New Images to Upload" | ☐ |
+| **Image Limit Respected** | Try to add more than 5 total images | Upload button disabled or shows error | ☐ |
+| Update Car Data | Modify fields and submit | Car updated in Firestore | ☐ |
+| Update Images Only | Remove 1 old image, add 1 new | Only changed images updated in Storage | ☐ |
+| Verify Updated Data | Reload edit page | Shows updated data and images | ☐ |
+| Submit Button Text | Check submit button | Shows "Update Car" (not "Add Car") | ☐ |
+| Page Title | Check page title | Shows "Edit Car" (not "Add New Car") | ☐ |
+
+**Image Handling in Edit Mode:**
+- Existing images from Firebase are displayed separately under "Current Images"
+- New images to upload are shown under "New Images to Upload"
+- Users can remove existing images by clicking X
+- Users can add new images up to the 5 image limit (existing + new)
+- On submit, only non-removed existing images + new images are saved
+
+### 6.3 Car Required Fields
 
 - Name (required)
 - Brand (required)
@@ -186,7 +210,7 @@ Access: Manage assigned company only
 - 12-Hour Price (required)
 - 24-Hour Price (required)
 
-### 6.3 Car-Company Relationship
+### 6.4 Car-Company Relationship
 
 **CRITICAL: Verify cars are linked to correct company**
 
@@ -196,7 +220,7 @@ Access: Manage assigned company only
 | Manager Adds Car | 1. Manager navigates to /manager/cars/new<br>2. Creates car | Car linked to manager's company | ☐ |
 | Verify companyId | Check Firestore document | `companyId` field matches selected company | ☐ |
 
-### 6.4 Known Issue: Admin Adding Cars
+### 6.5 Known Issue: Admin Adding Cars
 
 **Problem:** When admin adds a car via `/admin/cars` or `/manager/cars/new`:
 - The `CarAdd` component uses `managerCompanyId` from `useAuth()`
@@ -441,6 +465,35 @@ loadCar();
 
 ---
 
+### Issue 6: Car Edit Page Not Loading Existing Data ✅ FIXED
+
+**Symptom:** Clicking "Edit" on a car in admin's All Cars list shows blank form instead of pre-populated data
+
+**Location:** `src/pages/admin/AdminCarAdd.js`
+
+**Root Cause:**
+- Component was missing `useParams` to detect edit mode
+- No logic to load existing car data when ID present in URL
+- Image handling didn't separate existing vs new images
+
+**Fix Applied:**
+- Added `useParams` to get car ID from `/admin/cars/:id/edit` route
+- Added `isEditMode` flag based on presence of ID
+- Created `loadCarData` function to fetch and populate existing car data
+- Separated image handling:
+  - `existingImages` state for current car images
+  - `imagePreviews` state for new images being uploaded
+  - `removeExistingImage()` and `removeNewImage()` functions
+- Updated `handleSubmit` to use `updateCar()` in edit mode, `createCar()` in add mode
+- Company selector now disabled in edit mode
+- Submit button text changes: "Add Car" → "Update Car"
+- Page title changes: "Add New Car" → "Edit Car"
+
+**Files Modified:**
+- `src/pages/admin/AdminCarAdd.js` - Added edit mode support, image handling separation
+
+---
+
 ## 10. Regression Testing Checklist
 
 Run this checklist after any significant code changes:
@@ -526,6 +579,7 @@ db.collection('cars').where('companyId', '==', 'YOUR_COMPANY_ID').get()
 |---------|------|---------|
 | 1.0.0 | Feb 2026 | Initial document with known issues |
 | 1.1.0 | Feb 2026 | Added company selection modal tests, user booking flow E2E test, marked issues as fixed |
+| 1.2.0 | Feb 2026 | Added car editing tests (6.2), documented Issue 6 fix for edit page data loading and image handling |
 
 ---
 
