@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { FiMail, FiLock, FiEye, FiEyeOff, FiArrowRight } from 'react-icons/fi';
 import { Button, Input } from '../components/common';
 import { signIn, signInWithGoogle } from '../firebase/auth';
@@ -7,6 +7,7 @@ import { createOrUpdateUser } from '../firebase/firestore';
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -63,7 +64,9 @@ const Login = () => {
         lastLoginAt: new Date()
       }).catch(err => console.error('Firestore update error:', err));
 
-      navigate('/');
+      // Redirect to the page user was trying to access, or home
+      const from = location.state?.from || '/';
+      navigate(from);
     }
   };
 
@@ -93,7 +96,9 @@ const Login = () => {
         lastLoginAt: new Date()
       }).catch(err => console.error('Firestore update error:', err));
 
-      navigate('/');
+      // Redirect to the page user was trying to access, or home
+      const from = location.state?.from || '/';
+      navigate(from);
     }
   };
 
@@ -205,7 +210,11 @@ const Login = () => {
 
           <p className="mt-6 text-center text-sm text-gray-600">
             Don't have an account?{' '}
-            <Link to="/register" className="font-semibold text-primary-600 hover:text-primary-700">
+            <Link 
+              to="/register" 
+              state={location.state}
+              className="font-semibold text-primary-600 hover:text-primary-700"
+            >
               Sign up
             </Link>
           </p>

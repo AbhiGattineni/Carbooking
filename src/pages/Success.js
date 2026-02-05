@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate, Link } from 'react-router-dom';
-import { FiCheckCircle, FiCalendar, FiClock, FiDownload, FiArrowLeft } from 'react-icons/fi';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { FiCheckCircle, FiCalendar, FiClock, FiDownload } from 'react-icons/fi';
 import { Card, Button } from '../components/common';
 import LicenseUpload from '../components/LicenseUpload';
+import Navbar from '../components/Navbar';
 
 const Success = () => {
   const location = useLocation();
@@ -44,15 +45,7 @@ const Success = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-md shadow-soft sticky top-0 z-50 border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <Link to="/" className="inline-flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
-            <FiArrowLeft className="w-5 h-5" />
-            <span className="font-medium">Back to Home</span>
-          </Link>
-        </div>
-      </header>
+      <Navbar />
 
       <div className="py-6 sm:py-12 px-4">
         <div className="max-w-4xl mx-auto">

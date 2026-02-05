@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { FiArrowLeft, FiCalendar, FiClock, FiMapPin, FiDollarSign, FiCheckCircle, FiXCircle, FiClock as FiClockIcon, FiLogOut } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
+import { FiCalendar, FiClock, FiMapPin, FiDollarSign, FiCheckCircle, FiXCircle, FiClock as FiClockIcon } from 'react-icons/fi';
 import { bookingsData } from '../data/carsData';
 import { carsData } from '../data/carsData';
 import { formatTimeRange } from '../data/carsData';
-import { Card, Loading, Button } from '../components/common';
-import { logOut } from '../firebase/auth';
+import { Card, Loading } from '../components/common';
+import Navbar from '../components/Navbar';
 
 const BookingHistory = () => {
   const navigate = useNavigate();
@@ -107,12 +107,6 @@ const BookingHistory = () => {
     });
   };
 
-  const handleLogout = async () => {
-    await logOut();
-    localStorage.removeItem('user');
-    navigate('/login');
-  };
-
   if (loading) {
     return <Loading fullScreen text="Loading booking history..." />;
   }
@@ -135,30 +129,7 @@ const BookingHistory = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-md shadow-soft sticky top-0 z-50 border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <Link to="/" className="inline-flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
-              <FiArrowLeft className="w-5 h-5" />
-              <span className="font-medium">Back to Home</span>
-            </Link>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-gray-600 hidden sm:block">
-                {user.displayName || user.email || 'User'}
-              </span>
-              <Button
-                variant="outline"
-                onClick={handleLogout}
-                className="text-red-600 border-red-200 hover:bg-red-50 flex items-center gap-2"
-              >
-                <FiLogOut className="w-4 h-4" />
-                <span className="hidden md:inline">Logout</span>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Navbar />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
         <div className="mb-6 sm:mb-8">

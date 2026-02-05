@@ -1,21 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { FiStar, FiSearch, FiFilter, FiUser, FiZap, FiCalendar, FiLogOut } from 'react-icons/fi';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FiStar, FiSearch, FiFilter, FiZap } from 'react-icons/fi';
 import { carsData } from '../data/carsData';
 import { Card, Button } from '../components/common';
-import { logOut } from '../firebase/auth';
+import Navbar from '../components/Navbar';
 
 const Home = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    // Check if user is logged in
-    const userData = localStorage.getItem('user');
-    if (userData) {
-      setUser(JSON.parse(userData));
-    }
-  }, []);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFuelType, setSelectedFuelType] = useState('all');
 
@@ -33,68 +24,9 @@ const Home = () => {
     navigate(`/car/${carId}`);
   };
 
-  const handleLogout = async () => {
-    await logOut();
-    localStorage.removeItem('user');
-    setUser(null);
-    navigate('/');
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
-      {/* Modern Header */}
-      <header className="bg-white/80 backdrop-blur-md shadow-soft sticky top-0 z-50 border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-20">
-            <Link to="/" className="flex items-center gap-2 sm:gap-3">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-primary rounded-xl flex items-center justify-center shadow-soft">
-                <svg className="w-4 h-4 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                </svg>
-              </div>
-              <div>
-                <h1 className="text-base sm:text-xl font-bold text-gray-900">CarBooking</h1>
-                <p className="text-xs text-gray-500 hidden sm:block">Drive Your Dreams</p>
-              </div>
-            </Link>
-            <div className="flex items-center gap-2 sm:gap-4">
-              {user ? (
-                <>
-                  <span className="hidden sm:block text-sm text-gray-600">
-                    Welcome, {user.displayName || 'User'}
-                  </span>
-                  <Link to="/bookings">
-                    <Button variant="outline" className="flex items-center gap-2">
-                      <FiCalendar className="w-5 h-5" />
-                      <span className="hidden md:inline">Bookings</span>
-                    </Button>
-                  </Link>
-                  <Link to="/profile">
-                    <Button variant="outline" size="sm" className="flex items-center gap-1 sm:gap-2 px-2 sm:px-4">
-                      <FiUser className="w-4 h-4 sm:w-5 sm:h-5" />
-                      <span className="hidden sm:inline">Profile</span>
-                    </Button>
-                  </Link>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={handleLogout}
-                    className="flex items-center gap-1 sm:gap-2 text-red-600 border-red-200 hover:bg-red-50 px-2 sm:px-4"
-                  >
-                    <FiLogOut className="w-4 h-4 sm:w-5 sm:h-5" />
-                    <span className="hidden lg:inline">Logout</span>
-                  </Button>
-                </>
-              ) : (
-                <Link to="/login" className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-primary-600 transition-colors">
-                  <FiUser className="w-5 h-5" />
-                  <span className="font-medium">Sign In</span>
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
+      <Navbar />
 
       {/* Hero Section */}
       <section className="relative bg-gradient-to-r from-primary-600 via-primary-500 to-primary-600 text-white overflow-hidden">

@@ -1,16 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { FiStar, FiCalendar, FiClock, FiCheck, FiArrowLeft, FiUsers, FiZap, FiSettings, FiAlertCircle } from 'react-icons/fi';
+import { useParams, useNavigate } from 'react-router-dom';
+import { FiStar, FiCalendar, FiClock, FiCheck, FiUsers, FiZap, FiSettings, FiAlertCircle } from 'react-icons/fi';
 import { carsData, isTimeSlotAvailable, getBookedTimeRanges, formatTimeRange, calculateEndTime } from '../data/carsData';
 import { Card, Button, Input, Loading } from '../components/common';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import HourlyView from '../components/HourlyView';
+import Navbar from '../components/Navbar';
 
 const CarDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [car, setCar] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(null);
   const [formData, setFormData] = useState({
     date: '',
     startTime: ''
@@ -19,6 +21,31 @@ const CarDetails = () => {
   const [bookedRanges, setBookedRanges] = useState([]);
 
   useEffect(() => {
+    // Check if user is logged in
+    const userData = localStorage.getItem('user');
+    if (userData) {
+      setUser(JSON.parse(userData));
+    }
+
+    // Restore form data from sessionStorage if available
+    const savedFormData = sessionStorage.getItem('bookingFormData');
+    if (savedFormData) {
+      try {
+        const parsed = JSON.parse(savedFormData);
+        // Only restore if it's for the same car
+        if (parsed.carId === id) {
+          setFormData({
+            date: parsed.date || '',
+            startTime: parsed.startTime || ''
+          });
+        }
+        // Clear the stored data after restoring
+        sessionStorage.removeItem('bookingFormData');
+      } catch (error) {
+        console.error('Error restoring form data:', error);
+      }
+    }
+
     setTimeout(() => {
       const foundCar = carsData.find(c => c.id === id);
       if (foundCar) {
@@ -69,6 +96,19 @@ const CarDetails = () => {
   };
 
   const handleProceedToPayment = () => {
+    // Check if user is logged in
+    if (!user) {
+      // Store form data in sessionStorage before redirecting
+      sessionStorage.setItem('bookingFormData', JSON.stringify({
+        carId: id,
+        date: formData.date,
+        startTime: formData.startTime
+      }));
+      // Redirect to login page with return path
+      navigate('/login', { state: { from: `/car/${id}` } });
+      return;
+    }
+
     if (validateForm()) {
       const { endTime, isNextDay } = calculateEndTime(formData.startTime);
       const bookingData = {
@@ -109,15 +149,7 @@ const CarDetails = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-md shadow-soft sticky top-0 z-50 border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <Link to="/" className="inline-flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
-            <FiArrowLeft className="w-5 h-5" />
-            <span className="font-medium">Back to Cars</span>
-          </Link>
-        </div>
-      </header>
+      <Navbar />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -302,6 +334,20 @@ const CarDetails = () => {
                   </div>
                 )}
 
+                {!user && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                    <div className="flex items-start gap-2">
+                      <FiAlertCircle className="w-4 h-4 text-blue-600 mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-blue-900">Sign In Required</p>
+                        <p className="text-xs text-blue-700 mt-1">
+                          Please sign in to make a reservation
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <Button
                   fullWidth
                   size="lg"
@@ -309,7 +355,7 @@ const CarDetails = () => {
                   disabled={!formData.date || !formData.startTime}
                   className="gradient-primary text-white shadow-soft mt-6"
                 >
-                  Proceed to Payment
+                  {!user ? 'Sign In to Book' : 'Proceed to Payment'}
                 </Button>
               </div>
             </Card>

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { FiCreditCard, FiCalendar, FiClock, FiArrowLeft, FiShield } from 'react-icons/fi';
+import { FiCreditCard, FiCalendar, FiClock, FiShield } from 'react-icons/fi';
 import { Card, Button, Loading } from '../components/common';
+import Navbar from '../components/Navbar';
 
 const Payment = () => {
   const location = useLocation();
@@ -38,18 +39,7 @@ const Payment = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-md shadow-soft sticky top-0 z-50 border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <button
-            onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors"
-          >
-            <FiArrowLeft className="w-5 h-5" />
-            <span className="font-medium">Back</span>
-          </button>
-        </div>
-      </header>
+      <Navbar />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
         <div className="mb-6 sm:mb-8">
