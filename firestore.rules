@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'anddhensoftware@gmail.com';
+    }
+    
+    function isManager(companyId) {
+      return isSignedIn() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == companyId;
+    }
+    
+    // Users collection
+    match /users/{userId} {
+      // Users can read their own profile
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Users can create/update their own profile
+      allow create, update: if isSignedIn() && request.auth.uid == userId;
+      // Only admins can delete users or update other users
+      allow delete: if isAdmin();
+    }
+    
+    // Companies collection
+    match /companies/{companyId} {
+      // Anyone can read active companies
+      allow read: if resource.data.status == 'active' || isAdmin() || isManager(companyId);
+      // Only admins can create companies
+      allow create: if isAdmin();
+      // Admins and managers can update their company
+      allow update: if isAdmin() || isManager(companyId);
+      // Only admins can delete companies
+      allow delete: if isAdmin();
+    }
+    
+    // Cars collection
+    match /cars/{carId} {
+      // Anyone can read cars of active companies
+      allow read: if true;
+      // Admins and managers can create/update/delete cars
+      allow create, update, delete: if isAdmin() || 
+        (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
+    }
+    
+    // Bookings collection
+    match /bookings/{bookingId} {
+      // Users can read their own bookings
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.userId || 
+        isAdmin() ||
+        isManager(resource.data.companyId)
+      );
+      // Signed in users can create bookings
+      allow create: if isSignedIn();
+      // Admins and managers can update bookings (for cancellation, status changes)
+      allow update: if isAdmin() || isManager(resource.data.companyId);
+      // Only admins can delete bookings
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { FiMail, FiLock, FiEye, FiEyeOff, FiArrowRight } from 'react-icons/fi';
 import { Button, Input } from '../components/common';
+import Navbar from '../components/Navbar';
 import { signIn, signInWithGoogle } from '../firebase/auth';
 import { createOrUpdateUser } from '../firebase/firestore';
 
@@ -40,10 +41,39 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validate()) return;
+    
+    // Get values from DOM as fallback (for browser automation compatibility)
+    const emailInput = document.querySelector('input[name="email"]');
+    const passwordInput = document.querySelector('input[name="password"]');
+    const email = formData.email || emailInput?.value || '';
+    const password = formData.password || passwordInput?.value || '';
+    
+    // Update formData with DOM values if needed
+    if (!formData.email && email) {
+      setFormData(prev => ({ ...prev, email }));
+    }
+    if (!formData.password && password) {
+      setFormData(prev => ({ ...prev, password }));
+    }
+    
+    // Validate with actual values
+    const newErrors = {};
+    if (!email) {
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      newErrors.email = 'Email is invalid';
+    }
+    if (!password) {
+      newErrors.password = 'Password is required';
+    }
+    
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
     
     setLoading(true);
-    const { user, error } = await signIn(formData.email, formData.password);
+    const { user, error } = await signIn(email, password);
     
     if (error) {
       setErrors({ password: error });
@@ -103,10 +133,12 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 flex items-center justify-center px-4 py-6 sm:py-12">
-      <div className="w-full max-w-md">
-        {/* Logo/Header */}
-        <div className="text-center mb-6 sm:mb-8">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
+      <Navbar />
+      <div className="flex items-center justify-center px-4 py-6 sm:py-12 min-h-[calc(100vh-64px)]">
+        <div className="w-full max-w-md">
+          {/* Logo/Header */}
+          <div className="text-center mb-6 sm:mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 bg-gradient-primary rounded-2xl mb-3 sm:mb-4 shadow-soft">
             <svg className="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
@@ -218,6 +250,7 @@ const Login = () => {
               Sign up
             </Link>
           </p>
+        </div>
         </div>
       </div>
     </div>

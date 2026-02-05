@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { FiMail, FiLock, FiUser, FiPhone, FiEye, FiEyeOff, FiArrowRight } from 'react-icons/fi';
 import { Button, Input } from '../components/common';
+import Navbar from '../components/Navbar';
 import { signUp, signInWithGoogle } from '../firebase/auth';
 import { createOrUpdateUser } from '../firebase/firestore';
 
@@ -128,10 +129,12 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 flex items-center justify-center px-4 py-6 sm:py-12">
-      <div className="w-full max-w-md">
-        {/* Logo/Header */}
-        <div className="text-center mb-6 sm:mb-8">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
+      <Navbar />
+      <div className="flex items-center justify-center px-4 py-6 sm:py-12 min-h-[calc(100vh-64px)]">
+        <div className="w-full max-w-md">
+          {/* Logo/Header */}
+          <div className="text-center mb-6 sm:mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 bg-gradient-primary rounded-2xl mb-3 sm:mb-4 shadow-soft">
             <svg className="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
@@ -305,6 +308,7 @@ const Register = () => {
               Sign in
             </Link>
           </p>
+        </div>
         </div>
       </div>
     </div>

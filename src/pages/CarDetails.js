@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { FiStar, FiCalendar, FiClock, FiCheck, FiUsers, FiZap, FiSettings, FiAlertCircle, FiInfo } from 'react-icons/fi';
 import { 
-  carsData, 
   calculateDurationHours, 
   calculateBookingCost, 
   formatDuration,
@@ -14,6 +13,7 @@ import { Card, Button, Input, Loading } from '../components/common';
 import Navbar from '../components/Navbar';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import HourlyView from '../components/HourlyView';
+import { getCarById } from '../firebase/cars';
 
 const CarDetails = () => {
   const { id } = useParams();
@@ -64,13 +64,21 @@ const CarDetails = () => {
       }
     }
 
-    setTimeout(() => {
-      const foundCar = carsData.find(c => c.id === id);
-      if (foundCar) {
-        setCar(foundCar);
+    // Load car from Firebase
+    const loadCar = async () => {
+      try {
+        const result = await getCarById(id);
+        if (result.car) {
+          setCar(result.car);
+        }
+      } catch (error) {
+        console.error('Error loading car:', error);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
-    }, 300);
+    };
+    
+    loadCar();
   }, [id]);
 
   // Update duration and cost when form data changes
