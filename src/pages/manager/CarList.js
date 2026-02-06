@@ -116,20 +116,55 @@ const CarList = () => {
     return Object.keys(errors).length === 0;
   };
 
+  // Convert datetime-local value to IST timezone string
+  // datetime-local input gives us a string like "2026-02-17T10:00" (no timezone)
+  // We need to interpret this as IST and store it with +05:30 offset
+  const convertToIST = (datetimeLocal) => {
+    if (!datetimeLocal) return '';
+    // datetime-local format: "YYYY-MM-DDTHH:mm"
+    // Parse it directly as IST components (no timezone conversion)
+    const [datePart, timePart] = datetimeLocal.split('T');
+    const [hours, minutes = '00'] = timePart.split(':');
+    // Return in IST format: YYYY-MM-DDTHH:mm:00+05:30
+    return `${datePart}T${hours}:${minutes}:00+05:30`;
+  };
+
   const handleCreateBlock = async (e) => {
     e.preventDefault();
     
     if (!validateBlock()) return;
     
+    if (!managerCompanyId) {
+      alert('Company ID not found. Please ensure you are assigned to a company.');
+      return;
+    }
+    
     setSubmitting(true);
     
     try {
+      // Convert datetime-local values to IST timezone strings
+      const fromDateTimeIST = convertToIST(blockData.fromDateTime);
+      const toDateTimeIST = convertToIST(blockData.toDateTime);
+      
+      console.log('Creating block with:', {
+        carId: selectedCar.id,
+        companyId: managerCompanyId,
+        originalFrom: blockData.fromDateTime,
+        originalTo: blockData.toDateTime,
+        fromDateTimeIST,
+        toDateTimeIST,
+        userId: user?.uid
+      });
+      
       const result = await createCarBlock(selectedCar.id, managerCompanyId, {
         ...blockData,
+        fromDateTime: fromDateTimeIST,
+        toDateTime: toDateTimeIST,
         createdBy: user?.uid || 'manager'
       });
       
       if (result.error) {
+        console.error('Block creation error:', result.error);
         alert(`Failed to create block: ${result.error}`);
       } else {
         alert('Car blocked successfully!');
@@ -140,7 +175,7 @@ const CarList = () => {
       }
     } catch (error) {
       console.error('Error creating block:', error);
-      alert('Failed to create block');
+      alert(`Failed to create block: ${error.message || error}`);
     } finally {
       setSubmitting(false);
     }

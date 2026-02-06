@@ -13,7 +13,7 @@ import { Card, Button, Input, Loading } from '../components/common';
 import Navbar from '../components/Navbar';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import HourlyView from '../components/HourlyView';
-import { getCarById } from '../firebase/cars';
+import { getCarById, getCarBlocks } from '../firebase/cars';
 import { getBookingsByCar } from '../firebase/bookings';
 
 const CarDetails = () => {
@@ -23,6 +23,7 @@ const CarDetails = () => {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [bookings, setBookings] = useState([]);
+  const [carBlocks, setCarBlocks] = useState([]);
   const [formData, setFormData] = useState({
     fromDate: '',
     fromTime: '10',
@@ -66,25 +67,41 @@ const CarDetails = () => {
       }
     }
 
-    // Load car and bookings from Firebase
+    // Load car, bookings, and blocks from Firebase
     const loadCar = async () => {
       try {
-        const [carResult, bookingsResult] = await Promise.all([
+        const [carResult, bookingsResult, blocksResult] = await Promise.all([
           getCarById(id),
-          getBookingsByCar(id)
+          getBookingsByCar(id),
+          getCarBlocks(id)
         ]);
         
         if (carResult.car) {
           setCar(carResult.car);
         }
         
+        let activeBookings = [];
         if (bookingsResult.bookings) {
           // Filter only confirmed and pending bookings
-          const activeBookings = bookingsResult.bookings.filter(
+          activeBookings = bookingsResult.bookings.filter(
             b => b.status === 'confirmed' || b.status === 'pending'
           );
+          console.log('All bookings from Firebase:', bookingsResult.bookings);
+          console.log('Active bookings (confirmed/pending):', activeBookings);
           setBookings(activeBookings);
+        } else {
+          console.log('No bookings found for car:', id);
         }
+        
+        if (blocksResult.blocks) {
+          console.log('Car Blocks loaded:', blocksResult.blocks);
+          setCarBlocks(blocksResult.blocks);
+        } else {
+          console.log('No blocks found for car:', id);
+        }
+        
+        console.log('Bookings loaded:', activeBookings);
+        console.log('Car loaded:', carResult.car);
       } catch (error) {
         console.error('Error loading car:', error);
       } finally {
@@ -116,20 +133,20 @@ const CarDetails = () => {
     }
   }, [formData, car]);
 
-  // Update blocked hours when dates or bookings change
+  // Update blocked hours when dates, bookings, or blocks change
   useEffect(() => {
     if (car && formData.fromDate && bookings.length >= 0) {
-      const blocked = getBlockedHoursForDate(car.id, formData.fromDate, bookings);
+      const blocked = getBlockedHoursForDate(car.id, formData.fromDate, bookings, carBlocks);
       setBlockedHours(prev => ({ ...prev, fromDate: blocked }));
     }
-  }, [car, formData.fromDate, bookings]);
+  }, [car, formData.fromDate, bookings, carBlocks]);
 
   useEffect(() => {
     if (car && formData.toDate && bookings.length >= 0) {
-      const blocked = getBlockedHoursForDate(car.id, formData.toDate, bookings);
+      const blocked = getBlockedHoursForDate(car.id, formData.toDate, bookings, carBlocks);
       setBlockedHours(prev => ({ ...prev, toDate: blocked }));
     }
-  }, [car, formData.toDate, bookings]);
+  }, [car, formData.toDate, bookings, carBlocks]);
 
   const handleFromDateChange = (value) => {
     setFormData(prev => ({ ...prev, fromDate: value }));
@@ -184,7 +201,7 @@ const CarDetails = () => {
       }
       
       // Check availability
-      if (hours >= 6 && !isCarAvailable(car.id, fromDateTime, toDateTime, null, bookings)) {
+      if (hours >= 6 && !isCarAvailable(car.id, fromDateTime, toDateTime, null, bookings, carBlocks)) {
         newErrors.general = 'This time range conflicts with an existing booking. Please choose different dates/times.';
       }
     }
@@ -382,6 +399,7 @@ const CarDetails = () => {
               </div>
               <AvailabilityCalendar
                 bookings={bookings}
+                blocks={carBlocks}
                 carId={car.id}
                 selectedDate={selectingFor === 'from' ? formData.fromDate : formData.toDate}
                 onDateSelect={(date) => {
@@ -402,6 +420,7 @@ const CarDetails = () => {
             {(formData.fromDate || formData.toDate) && (
               <HourlyView
                 bookings={bookings}
+                blocks={carBlocks}
                 carId={car.id}
                 date={selectingFor === 'from' ? formData.fromDate : formData.toDate || formData.fromDate}
               />

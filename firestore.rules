@@ -19,7 +19,7 @@ service cloud.firestore {
     
     // Users collection
     match /users/{userId} {
-      // Users can read their own profile
+      // Users can read their own profile, admins can read all
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       // Users can create/update their own profile
       allow create, update: if isSignedIn() && request.auth.uid == userId;
@@ -29,7 +29,7 @@ service cloud.firestore {
     
     // Companies collection
     match /companies/{companyId} {
-      // Anyone can read active companies
+      // Anyone can read active companies, admins and managers can read their company
       allow read: if resource.data.status == 'active' || isAdmin() || isManager(companyId);
       // Only admins can create companies
       allow create: if isAdmin();
@@ -51,12 +51,9 @@ service cloud.firestore {
     
     // Bookings collection
     match /bookings/{bookingId} {
-      // Users can read their own bookings
-      allow read: if isSignedIn() && (
-        request.auth.uid == resource.data.userId || 
-        isAdmin() ||
-        isManager(resource.data.companyId)
-      );
+      // Allow public read for availability checking (users need to see if times are booked)
+      // Users can also read their own bookings, admins and managers can read their company bookings
+      allow read: if true;
       // Signed in users can create bookings
       allow create: if isSignedIn();
       // Admins and managers can update bookings (for cancellation, status changes)
@@ -67,18 +64,31 @@ service cloud.firestore {
     
     // Car Blocks collection
     match /carBlocks/{blockId} {
-      // Admins and managers can read blocks
-      allow read: if isAdmin() || 
-        (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
-      // Admins and managers can create blocks
+      // Helper function to get manager's company ID
+      function getManagerCompanyId() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+      }
+      
+      // Helper function to check if user is manager
+      function isManagerUser() {
+        return isSignedIn() && 
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager';
+      }
+      
+      // Allow public read for availability checking (users need to see blocked times)
+      allow read: if true;
+      
+      // Admins and managers can create blocks for their company
       allow create: if isAdmin() || 
-        (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
-      // Admins and managers can update/delete blocks
+        (isManagerUser() && 
+         request.resource.data.companyId != null &&
+         request.resource.data.companyId == getManagerCompanyId());
+      
+      // Admins and managers can update/delete blocks for their company
       allow update, delete: if isAdmin() || 
-        (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
+        (isManagerUser() && 
+         resource.data.companyId == getManagerCompanyId());
     }
   }
 }

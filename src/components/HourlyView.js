@@ -2,7 +2,7 @@ import React from 'react';
 import { FiClock } from 'react-icons/fi';
 import { getBlockedHoursForDate } from '../data/carsData';
 
-const HourlyView = ({ carId, date, bookings = null }) => {
+const HourlyView = ({ carId, date, bookings = null, blocks = null }) => {
   if (!date) {
     return (
       <div className="bg-white rounded-xl border border-gray-200 p-6 text-center">
@@ -12,7 +12,10 @@ const HourlyView = ({ carId, date, bookings = null }) => {
     );
   }
 
-  const blockedHours = getBlockedHoursForDate(carId, date, bookings);
+  const blockedHours = getBlockedHoursForDate(carId, date, bookings, blocks);
+  console.log('HourlyView - Blocked hours:', blockedHours, 'for date:', date, 'carId:', carId);
+  console.log('HourlyView - Bookings:', bookings);
+  console.log('HourlyView - Blocks:', blocks);
   
   // Check if an hour is blocked
   const isHourBlocked = (hour) => {

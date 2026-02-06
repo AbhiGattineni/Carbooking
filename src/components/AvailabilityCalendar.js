@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { getDateAvailabilityStatus } from '../data/carsData';
 
-const AvailabilityCalendar = ({ carId, selectedDate, onDateSelect, minDate, bookings = null }) => {
+const AvailabilityCalendar = ({ carId, selectedDate, onDateSelect, minDate, bookings = null, blocks = null }) => {
   const [currentMonth, setCurrentMonth] = useState(() => {
     const today = new Date();
     today.setDate(today.getDate() + 1); // Start from tomorrow
@@ -78,7 +78,10 @@ const AvailabilityCalendar = ({ carId, selectedDate, onDateSelect, minDate, book
       const dateStr = formatDate(date);
       const isPast = isDateInPast(date);
       const isSelected = selectedDate === dateStr;
-      const availabilityStatus = !isPast ? getDateAvailabilityStatus(carId, dateStr, bookings) : 'unavailable';
+      const availabilityStatus = !isPast ? getDateAvailabilityStatus(carId, dateStr, bookings, blocks) : 'unavailable';
+      if (!isPast && dateStr === '2026-02-10') {
+        console.log(`Date ${dateStr} availability:`, availabilityStatus, 'bookings:', bookings, 'blocks:', blocks);
+      }
 
       let statusClass = '';
       let statusDot = '';

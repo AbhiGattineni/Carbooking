@@ -304,7 +304,7 @@ export const doDateTimeRangesOverlap = (start1, end1, start2, end2) => {
  * @param {string} excludeBookingId - Booking ID to exclude (for editing)
  * @returns {boolean} - True if available
  */
-export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId = null, bookingsList = null) => {
+export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId = null, bookingsList = null, blocksList = null) => {
   const bookings = (bookingsList || bookingsData).filter(
     booking => 
       booking.carId === carId && 
@@ -316,6 +316,16 @@ export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId
   for (const booking of bookings) {
     if (doDateTimeRangesOverlap(fromDateTime, toDateTime, booking.fromDateTime, booking.toDateTime)) {
       return false;
+    }
+  }
+  
+  // Check if requested range overlaps with any car block
+  if (blocksList && Array.isArray(blocksList)) {
+    for (const block of blocksList) {
+      if (block.carId === carId && 
+          doDateTimeRangesOverlap(fromDateTime, toDateTime, block.fromDateTime, block.toDateTime)) {
+        return false;
+      }
     }
   }
   
@@ -357,44 +367,34 @@ export const getBookingsForDate = (carId, date, bookingsList = null) => {
 };
 
 /**
- * Get blocked hours for a specific date
+ * Get blocked hours for a specific date from bookings and car blocks
  * @param {string} carId - Car ID
  * @param {string} date - Date in YYYY-MM-DD format
  * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
+ * @param {Array} blocksList - Optional array of car blocks
  * @returns {Array} - Array of blocked hour ranges [{from: hour, to: hour}]
  */
-export const getBlockedHoursForDate = (carId, date, bookingsList = null) => {
+export const getBlockedHoursForDate = (carId, date, bookingsList = null, blocksList = null) => {
   const bookings = getBookingsForDate(carId, date, bookingsList);
   const blockedRanges = [];
   
-  // Work entirely in IST - create IST timestamp strings for comparison
-  const targetDateIST = `${date}T00:00:00+05:30`;
-  const nextDayDate = new Date(date);
-  nextDayDate.setDate(nextDayDate.getDate() + 1);
-  const nextDayIST = `${nextDayDate.toISOString().split('T')[0]}T00:00:00+05:30`;
+  // Helper function to get IST date and hour from a datetime string
+  const getISTDateAndHour = (dateTimeStr) => {
+    const date = new Date(dateTimeStr);
+    // Use toLocaleString with IST timezone to get correct date and hour
+    const dateStr = date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
+    const timeStr = date.toLocaleTimeString('en-US', { 
+      timeZone: 'Asia/Kolkata',
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit'
+    }); // HH:MM
+    const hour = parseInt(timeStr.split(':')[0]);
+    return { date: dateStr, hour };
+  };
   
-  const targetTime = new Date(targetDateIST).getTime();
-  const nextDayTime = new Date(nextDayIST).getTime();
-  
+  // Process bookings
   bookings.forEach(booking => {
-    const bookingStartTime = new Date(booking.fromDateTime).getTime();
-    const bookingEndTime = new Date(booking.toDateTime).getTime();
-    
-    // Helper function to get IST date and hour from a datetime string
-    const getISTDateAndHour = (dateTimeStr) => {
-      const date = new Date(dateTimeStr);
-      // Use toLocaleString with IST timezone to get correct date and hour
-      const dateStr = date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
-      const timeStr = date.toLocaleTimeString('en-US', { 
-        timeZone: 'Asia/Kolkata',
-        hour12: false,
-        hour: '2-digit',
-        minute: '2-digit'
-      }); // HH:MM
-      const hour = parseInt(timeStr.split(':')[0]);
-      return { date: dateStr, hour };
-    };
-    
     const startIST = getISTDateAndHour(booking.fromDateTime);
     const endIST = getISTDateAndHour(booking.toDateTime);
     
@@ -433,10 +433,67 @@ export const getBlockedHoursForDate = (carId, date, bookingsList = null) => {
     blockedRanges.push({
       from: startHour,
       to: endHour,
-      bookingId: booking.id
+      bookingId: booking.id,
+      type: 'booking'
     });
   });
   
+  // Process car blocks
+  if (blocksList && Array.isArray(blocksList)) {
+    console.log(`Processing ${blocksList.length} blocks for car ${carId} on date ${date}`);
+    blocksList.forEach(block => {
+      if (block.carId !== carId) {
+        console.log(`Block ${block.id} is for different car: ${block.carId} !== ${carId}`);
+        return;
+      }
+      
+      console.log(`Processing block ${block.id}:`, block);
+      const startIST = getISTDateAndHour(block.fromDateTime);
+      const endIST = getISTDateAndHour(block.toDateTime);
+      
+      const blockStartDate = startIST.date;
+      const blockEndDate = endIST.date;
+      const startHourIST = startIST.hour;
+      const endHourIST = endIST.hour;
+      
+      // Calculate which hours of the target date are blocked
+      let startHour, endHour;
+      
+      if (blockStartDate < date) {
+        // Block started before target date, so entire morning is blocked
+        startHour = 0;
+      } else if (blockStartDate === date) {
+        // Block starts on target date
+        startHour = startHourIST;
+      } else {
+        // Block starts after target date, skip
+        return;
+      }
+      
+      if (blockEndDate > date) {
+        // Block extends past target date, so entire evening is blocked
+        endHour = 24;
+      } else if (blockEndDate === date) {
+        // Block ends on target date
+        endHour = endHourIST;
+      } else {
+        // Block ended before target date, skip
+        return;
+      }
+      
+      console.log(`Block ${block.id} adds blocked hours: ${startHour} to ${endHour} on date ${date}`);
+      blockedRanges.push({
+        from: startHour,
+        to: endHour,
+        blockId: block.id,
+        type: 'block'
+      });
+    });
+  } else {
+    console.log('No blocks list provided or not an array:', blocksList);
+  }
+  
+  console.log(`Total blocked ranges for ${carId} on ${date}:`, blockedRanges);
   return blockedRanges;
 };
 
@@ -447,8 +504,8 @@ export const getBlockedHoursForDate = (carId, date, bookingsList = null) => {
  * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
  * @returns {boolean} - True if date has any availability
  */
-export const hasAvailabilityOnDate = (carId, date, bookingsList = null) => {
-  const blockedRanges = getBlockedHoursForDate(carId, date, bookingsList);
+export const hasAvailabilityOnDate = (carId, date, bookingsList = null, blocksList = null) => {
+  const blockedRanges = getBlockedHoursForDate(carId, date, bookingsList, blocksList);
   
   // If no bookings, date is available
   if (blockedRanges.length === 0) {
@@ -492,18 +549,18 @@ export const hasAvailabilityOnDate = (carId, date, bookingsList = null) => {
  * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
  * @returns {string} - 'available', 'partial', or 'unavailable'
  */
-export const getDateAvailabilityStatus = (carId, date, bookingsList = null) => {
-  const blockedRanges = getBlockedHoursForDate(carId, date, bookingsList);
+export const getDateAvailabilityStatus = (carId, date, bookingsList = null, blocksList = null) => {
+  const blockedRanges = getBlockedHoursForDate(carId, date, bookingsList, blocksList);
   
   if (blockedRanges.length === 0) {
     return 'available';
   }
   
-  if (!hasAvailabilityOnDate(carId, date)) {
+  if (!hasAvailabilityOnDate(carId, date, bookingsList, blocksList)) {
     return 'unavailable';
   }
   
-  return 'partial';
+  return 'limited';
 };
 
 // ==================== TIME/DATE FORMATTING FUNCTIONS ====================
