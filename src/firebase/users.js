@@ -284,3 +284,66 @@ export const getUserStats = async () => {
     return { stats: null, error: error.message };
   }
 };
+
+// Get all document verifications (admin)
+export const getAllDocumentVerifications = async () => {
+  try {
+    const result = await getAllUsers();
+    const verifications = [];
+    
+    // Create a map of verifier user IDs to their company IDs
+    const verifierCompanyMap = {};
+    result.users.forEach(user => {
+      if (user.companyId && user.role === 'manager') {
+        verifierCompanyMap[user.id] = user.companyId;
+      }
+    });
+    
+    result.users.forEach(user => {
+      if (user.documents) {
+        Object.keys(user.documents).forEach(docType => {
+          const doc = user.documents[docType];
+          if (doc.verificationHistory && doc.verificationHistory.length > 0) {
+            doc.verificationHistory.forEach((verification, index) => {
+              // If company ID is missing, try to get it from the verifier's user profile
+              let companyId = verification.verifiedByCompanyId;
+              if (!companyId && verification.verifiedBy && verifierCompanyMap[verification.verifiedBy]) {
+                companyId = verifierCompanyMap[verification.verifiedBy];
+              }
+              
+              verifications.push({
+                id: `${user.id}_${docType}_${index}`,
+                userId: user.id,
+                userEmail: user.email,
+                userName: user.displayName || user.email,
+                documentType: docType,
+                documentUrl: doc.url,
+                verified: verification.verified,
+                verifiedBy: verification.verifiedBy,
+                verifiedByName: verification.verifiedByName || 'Unknown',
+                verifiedByRole: verification.verifiedByRole || 'unknown',
+                verifiedByCompanyId: companyId || null,
+                verifiedByCompanyName: verification.verifiedByCompanyName || 'Unknown',
+                verifiedAt: verification.verifiedAt,
+                bookingId: verification.bookingId || null,
+                bookingNumber: verification.bookingNumber || null
+              });
+            });
+          }
+        });
+      }
+    });
+    
+    // Sort by verification date (newest first)
+    verifications.sort((a, b) => {
+      const dateA = new Date(a.verifiedAt || 0);
+      const dateB = new Date(b.verifiedAt || 0);
+      return dateB - dateA;
+    });
+    
+    return { verifications, error: null };
+  } catch (error) {
+    console.error('Error getting document verifications:', error);
+    return { verifications: [], error: error.message };
+  }
+};

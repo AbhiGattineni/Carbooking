@@ -30,6 +30,7 @@ import {
   AdminCarAdd,
   AdminBookingList
 } from './pages/admin';
+import DocumentVerifications from './pages/admin/DocumentVerifications';
 
 // Manager Pages
 import { 
@@ -72,6 +73,7 @@ function App() {
             <Route path="/admin/cars/new" element={<AdminRoute><AdminCarAdd /></AdminRoute>} />
             <Route path="/admin/cars/:id/edit" element={<AdminRoute><AdminCarAdd /></AdminRoute>} />
             <Route path="/admin/bookings" element={<AdminRoute><AdminBookingList /></AdminRoute>} />
+            <Route path="/admin/verifications" element={<AdminRoute><DocumentVerifications /></AdminRoute>} />
             <Route path="/admin/settings" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
             
             {/* Manager Routes */}

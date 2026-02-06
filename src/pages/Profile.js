@@ -1,12 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiUser, FiMail, FiPhone, FiEdit2, FiSave, FiX } from 'react-icons/fi';
+import { FiUser, FiMail, FiPhone, FiEdit2, FiSave, FiX, FiUpload, FiCamera, FiCheckCircle, FiXCircle, FiShield } from 'react-icons/fi';
 import { Card, Button, Input, Loading } from '../components/common';
-import { getUserProfile, updateUserProfile } from '../firebase/firestore';
+import { getUserById, updateUserProfile } from '../firebase/users';
+import { uploadUserDocument } from '../firebase/storage';
 import Navbar from '../components/Navbar';
+import { useAuth } from '../context/AuthContext';
 
 const Profile = () => {
   const navigate = useNavigate();
+  const { user: authUser, userProfile, refreshUserProfile } = useAuth();
   const [user, setUser] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
@@ -17,67 +20,56 @@ const Profile = () => {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
+  const [uploadingDoc, setUploadingDoc] = useState(null);
+  
+  // Document refs
+  const licenseFrontRef = useRef(null);
+  const licenseBackRef = useRef(null);
+  const aadharFrontRef = useRef(null);
 
   useEffect(() => {
-    const fetchUserProfile = () => {
+    const fetchUserProfile = async () => {
       try {
-        // Get user from localStorage
-        const userData = localStorage.getItem('user');
-        if (!userData) {
+        if (!authUser || !authUser.uid) {
           setPageLoading(false);
           navigate('/login');
           return;
         }
 
-        const parsedUser = JSON.parse(userData);
-        
-        // Ensure we have at least basic user data
-        if (!parsedUser) {
-          setPageLoading(false);
-          navigate('/login');
-          return;
-        }
-
-        // Set user immediately with localStorage data (don't wait for Firestore)
-        setUser(parsedUser);
-        setFormData({
-          displayName: parsedUser.displayName || parsedUser.name || 'User',
-          phone: parsedUser.phone || '',
-          email: parsedUser.email || parsedUser.user?.email || ''
-        });
-
-        // Stop loading immediately - we have the data we need
-        setPageLoading(false);
-
-        // Try to fetch complete user data from Firestore (truly non-blocking, in background)
-        if (parsedUser.uid) {
-          // Use a timeout to prevent hanging
-          const timeoutPromise = new Promise((_, reject) => 
-            setTimeout(() => reject(new Error('Timeout')), 3000)
-          );
-
-          Promise.race([
-            getUserProfile(parsedUser.uid),
-            timeoutPromise
-          ])
-          .then((result) => {
-            if (result && result.user && !result.error) {
-              const completeUser = {
-                ...parsedUser,
-                ...result.user
-              };
-              setUser(completeUser);
-              setFormData({
-                displayName: completeUser.displayName || completeUser.name || parsedUser.displayName || 'User',
-                phone: completeUser.phone || parsedUser.phone || '',
-                email: completeUser.email || parsedUser.email || ''
-              });
-            }
-          })
-          .catch((error) => {
-            // Silently fail - we already have localStorage data
-            console.log('Firestore not available or timeout, using localStorage data');
+        // Use userProfile from context if available, otherwise fetch
+        if (userProfile) {
+          setUser(userProfile);
+          setFormData({
+            displayName: userProfile.displayName || userProfile.name || 'User',
+            phone: userProfile.phone || '',
+            email: userProfile.email || authUser.email || ''
           });
+          setPageLoading(false);
+        } else {
+          // Fetch from Firestore
+          const result = await getUserById(authUser.uid);
+          if (result.user) {
+            setUser(result.user);
+            setFormData({
+              displayName: result.user.displayName || result.user.name || 'User',
+              phone: result.user.phone || '',
+              email: result.user.email || authUser.email || ''
+            });
+          } else {
+            // Fallback to auth user
+            setUser({
+              ...authUser,
+              displayName: authUser.displayName || authUser.email?.split('@')[0] || 'User',
+              phone: '',
+              email: authUser.email || ''
+            });
+            setFormData({
+              displayName: authUser.displayName || authUser.email?.split('@')[0] || 'User',
+              phone: '',
+              email: authUser.email || ''
+            });
+          }
+          setPageLoading(false);
         }
       } catch (error) {
         console.error('Error loading profile:', error);
@@ -87,7 +79,7 @@ const Profile = () => {
     };
 
     fetchUserProfile();
-  }, [navigate]);
+  }, [authUser, userProfile, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -124,19 +116,32 @@ const Profile = () => {
     localStorage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);
     
-    // Try to update Firestore (non-blocking)
-    if (user.uid) {
+    // Update Firestore
+    if (user?.id || user?.uid) {
       try {
-        const { error } = await updateUserProfile(user.uid, {
+        const userId = user.id || user.uid;
+        const { error } = await updateUserProfile(userId, {
           displayName: formData.displayName,
           phone: formData.phone
         });
 
         if (error) {
-          console.log('Firestore update error (non-critical):', error);
+          console.error('Firestore update error:', error);
+          alert('Failed to update profile. Please try again.');
+        } else {
+          // Refresh user profile
+          if (refreshUserProfile) {
+            await refreshUserProfile();
+          }
+          // Reload user data
+          const result = await getUserById(userId);
+          if (result.user) {
+            setUser(result.user);
+          }
         }
       } catch (error) {
-        console.log('Firestore not available, data saved to localStorage');
+        console.error('Error updating profile:', error);
+        alert('Failed to update profile. Please try again.');
       }
     }
 
@@ -152,6 +157,112 @@ const Profile = () => {
     });
     setErrors({});
     setIsEditing(false);
+  };
+
+  // Handle document upload
+  const handleDocumentUpload = async (documentType, file) => {
+    if (!file) {
+      console.error('No file provided to handleDocumentUpload');
+      alert('Please select a file');
+      return;
+    }
+
+    const userId = user?.id || user?.uid || authUser?.uid;
+    console.log('Uploading document:', { documentType, fileName: file.name, userId, user, authUser });
+    
+    if (!userId) {
+      console.error('No user ID found:', { user, authUser });
+      alert('User not found. Please sign in again.');
+      return;
+    }
+    setUploadingDoc(documentType);
+
+    try {
+      const result = await uploadUserDocument(file, userId, documentType);
+      
+      if (result.error) {
+        alert(`Failed to upload ${documentType}: ${result.error}`);
+        setUploadingDoc(null);
+        return;
+      }
+
+      // Update user profile with document URL
+      const updateData = {
+        [`documents.${documentType}.url`]: result.url,
+        [`documents.${documentType}.uploadedAt`]: new Date().toISOString(),
+        [`documents.${documentType}.verified`]: false // Reset verification on new upload
+      };
+
+      const { error } = await updateUserProfile(userId, updateData);
+      
+      if (error) {
+        alert(`Failed to save document: ${error}`);
+      } else {
+        // Refresh user profile
+        if (refreshUserProfile) {
+          await refreshUserProfile();
+        }
+        const result = await getUserById(userId);
+        if (result.user) {
+          setUser(result.user);
+        }
+        alert('Document uploaded successfully!');
+      }
+    } catch (error) {
+      console.error('Error uploading document:', error);
+      alert('Failed to upload document. Please try again.');
+    } finally {
+      setUploadingDoc(null);
+    }
+  };
+
+  // Handle file input change
+  const handleFileChange = (documentType, e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      console.log('No file selected');
+      return;
+    }
+    
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload an image file');
+      e.target.value = ''; // Reset input
+      return;
+    }
+    
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      alert('File size must be less than 5MB');
+      e.target.value = ''; // Reset input
+      return;
+    }
+    
+    console.log('File selected:', file.name, 'Type:', file.type, 'Size:', file.size);
+    console.log('User object:', { id: user?.id, uid: user?.uid, authUid: authUser?.uid });
+    handleDocumentUpload(documentType, file);
+  };
+
+  // Get document verification status
+  const getDocumentStatus = (documentType) => {
+    const doc = user?.documents?.[documentType];
+    if (!doc?.url) return 'missing';
+    if (doc.verified) return 'verified';
+    return 'pending';
+  };
+
+  // Check if all documents are uploaded
+  const hasAllDocuments = () => {
+    return user?.documents?.['license-front']?.url &&
+           user?.documents?.['license-back']?.url &&
+           user?.documents?.['aadhar-front']?.url;
+  };
+
+  // Check if all documents are verified
+  const areAllDocumentsVerified = () => {
+    return user?.documents?.['license-front']?.verified &&
+           user?.documents?.['license-back']?.verified &&
+           user?.documents?.['aadhar-front']?.verified;
   };
 
   if (pageLoading) {
@@ -271,6 +382,267 @@ const Profile = () => {
               </Button>
             </div>
           )}
+        </Card>
+
+        {/* Documents Section */}
+        <Card className="p-4 sm:p-6 lg:p-8 border-0 shadow-medium mt-6">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-lg sm:text-xl font-semibold text-gray-900">Identity Documents</h2>
+              <p className="text-sm text-gray-600 mt-1">Upload your documents for verification</p>
+            </div>
+            {areAllDocumentsVerified() && (
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 rounded-full">
+                <FiCheckCircle className="w-4 h-4" />
+                <span className="text-sm font-medium">Verified</span>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-6">
+            {/* Driver License */}
+            <div>
+              <h3 className="text-base font-medium text-gray-900 mb-4">Driving License</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* License Front */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Front Side <span className="text-red-500">*</span>
+                  </label>
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+                    {user?.documents?.['license-front']?.url ? (
+                      <div className="relative">
+                        <img
+                          src={user.documents['license-front'].url}
+                          alt="License Front"
+                          className="w-full h-48 object-cover rounded-lg"
+                        />
+                        <div className="absolute top-2 right-2">
+                          {user.documents['license-front'].verified ? (
+                            <div className="bg-green-500 text-white rounded-full p-1.5">
+                              <FiCheckCircle className="w-4 h-4" />
+                            </div>
+                          ) : (
+                            <div className="bg-yellow-500 text-white rounded-full p-1.5">
+                              <FiShield className="w-4 h-4" />
+                            </div>
+                          )}
+                        </div>
+                        <input
+                          ref={licenseFrontRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleFileChange('license-front', e)}
+                          className="hidden"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => licenseFrontRef.current?.click()}
+                          disabled={uploadingDoc === 'license-front'}
+                          className="mt-2 w-full"
+                        >
+                          {uploadingDoc === 'license-front' ? (
+                            <>Uploading...</>
+                          ) : (
+                            <>
+                              <FiUpload className="mr-2" />
+                              Replace
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <input
+                          ref={licenseFrontRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleFileChange('license-front', e)}
+                          className="hidden"
+                        />
+                        <FiUpload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-600 mb-3">Upload license front</p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => licenseFrontRef.current?.click()}
+                          disabled={uploadingDoc === 'license-front'}
+                        >
+                          {uploadingDoc === 'license-front' ? 'Uploading...' : 'Choose File'}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* License Back */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Back Side <span className="text-red-500">*</span>
+                  </label>
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+                    {user?.documents?.['license-back']?.url ? (
+                      <div className="relative">
+                        <img
+                          src={user.documents['license-back'].url}
+                          alt="License Back"
+                          className="w-full h-48 object-cover rounded-lg"
+                        />
+                        <div className="absolute top-2 right-2">
+                          {user.documents['license-back'].verified ? (
+                            <div className="bg-green-500 text-white rounded-full p-1.5">
+                              <FiCheckCircle className="w-4 h-4" />
+                            </div>
+                          ) : (
+                            <div className="bg-yellow-500 text-white rounded-full p-1.5">
+                              <FiShield className="w-4 h-4" />
+                            </div>
+                          )}
+                        </div>
+                        <input
+                          ref={licenseBackRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleFileChange('license-back', e)}
+                          className="hidden"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => licenseBackRef.current?.click()}
+                          disabled={uploadingDoc === 'license-back'}
+                          className="mt-2 w-full"
+                        >
+                          {uploadingDoc === 'license-back' ? (
+                            <>Uploading...</>
+                          ) : (
+                            <>
+                              <FiUpload className="mr-2" />
+                              Replace
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <input
+                          ref={licenseBackRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleFileChange('license-back', e)}
+                          className="hidden"
+                        />
+                        <FiUpload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-600 mb-3">Upload license back</p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => licenseBackRef.current?.click()}
+                          disabled={uploadingDoc === 'license-back'}
+                        >
+                          {uploadingDoc === 'license-back' ? 'Uploading...' : 'Choose File'}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Aadhar Card */}
+            <div>
+              <h3 className="text-base font-medium text-gray-900 mb-4">Aadhar Card</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Aadhar Front */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Front Side <span className="text-red-500">*</span>
+                  </label>
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+                    {user?.documents?.['aadhar-front']?.url ? (
+                      <div className="relative">
+                        <img
+                          src={user.documents['aadhar-front'].url}
+                          alt="Aadhar Front"
+                          className="w-full h-48 object-cover rounded-lg"
+                        />
+                        <div className="absolute top-2 right-2">
+                          {user.documents['aadhar-front'].verified ? (
+                            <div className="bg-green-500 text-white rounded-full p-1.5">
+                              <FiCheckCircle className="w-4 h-4" />
+                            </div>
+                          ) : (
+                            <div className="bg-yellow-500 text-white rounded-full p-1.5">
+                              <FiShield className="w-4 h-4" />
+                            </div>
+                          )}
+                        </div>
+                        <input
+                          ref={aadharFrontRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleFileChange('aadhar-front', e)}
+                          className="hidden"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => aadharFrontRef.current?.click()}
+                          disabled={uploadingDoc === 'aadhar-front'}
+                          className="mt-2 w-full"
+                        >
+                          {uploadingDoc === 'aadhar-front' ? (
+                            <>Uploading...</>
+                          ) : (
+                            <>
+                              <FiUpload className="mr-2" />
+                              Replace
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="text-center py-8">
+                        <input
+                          ref={aadharFrontRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleFileChange('aadhar-front', e)}
+                          className="hidden"
+                        />
+                        <FiUpload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-600 mb-3">Upload Aadhar front</p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => aadharFrontRef.current?.click()}
+                          disabled={uploadingDoc === 'aadhar-front'}
+                        >
+                          {uploadingDoc === 'aadhar-front' ? 'Uploading...' : 'Choose File'}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Status Message */}
+            {!hasAllDocuments() && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <div className="flex items-start gap-3">
+                  <FiShield className="w-5 h-5 text-amber-600 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-amber-900">Documents Required</p>
+                    <p className="text-sm text-amber-700 mt-1">
+                      Please upload all required documents to proceed with bookings.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </Card>
 
         {/* Additional Info */}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   FiSearch, FiCalendar, FiClock, FiDollarSign, FiUser,
-  FiEdit2, FiX, FiCheck, FiAlertCircle, FiPlus
+  FiEdit2, FiX, FiCheck, FiAlertCircle, FiPlus, FiShield, FiCheckCircle, FiEye
 } from 'react-icons/fi';
 import { ManagerLayout } from '../../components/layout';
 import { Card, Button, Loading } from '../../components/common';
@@ -10,9 +10,11 @@ import { useAuth } from '../../context/AuthContext';
 import { getBookingsByCompany, updateBooking, cancelBooking, createBooking } from '../../firebase/bookings';
 import { getCarsByCompany } from '../../firebase/cars';
 import { formatDateTime } from '../../data/carsData';
+import { getUserById, updateUserProfile } from '../../firebase/users';
+import { getCompanyById } from '../../firebase/companies';
 
 const BookingList = () => {
-  const { managerCompanyId } = useAuth();
+  const { managerCompanyId, user, userProfile } = useAuth();
   const [bookings, setBookings] = useState([]);
   const [cars, setCars] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,6 +33,11 @@ const BookingList = () => {
   });
   const [offlineBookingErrors, setOfflineBookingErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [showDocumentsModal, setShowDocumentsModal] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [customerDocuments, setCustomerDocuments] = useState(null);
+  const [loadingDocuments, setLoadingDocuments] = useState(false);
+  const [verifyingDoc, setVerifyingDoc] = useState(null);
 
   useEffect(() => {
     if (managerCompanyId) {
@@ -86,6 +93,119 @@ const BookingList = () => {
     } catch (error) {
       console.error('Error updating booking:', error);
       alert('Failed to update booking status');
+    }
+  };
+
+  // Handle view documents
+  const handleViewDocuments = async (booking) => {
+    if (!booking.userId) {
+      alert('User ID not available for this booking');
+      return;
+    }
+
+    setSelectedBooking(booking);
+    setShowDocumentsModal(true);
+    setLoadingDocuments(true);
+    setCustomerDocuments(null);
+
+    try {
+      const result = await getUserById(booking.userId);
+      if (result.user && result.user.documents) {
+        setCustomerDocuments(result.user.documents);
+      } else {
+        setCustomerDocuments({});
+      }
+    } catch (error) {
+      console.error('Error loading documents:', error);
+      alert('Failed to load documents');
+    } finally {
+      setLoadingDocuments(false);
+    }
+  };
+
+  // Handle verify document
+  const handleVerifyDocument = async (documentType) => {
+    if (!selectedBooking?.userId || !user) {
+      return;
+    }
+
+    setVerifyingDoc(documentType);
+
+    try {
+      // Get company name for verification record
+      // Use managerCompanyId (the company the manager/owner belongs to)
+      const companyIdToFetch = managerCompanyId;
+      let companyNameResolved = 'Unknown Company';
+      
+      if (companyIdToFetch) {
+        try {
+          const companyResult = await getCompanyById(companyIdToFetch);
+          if (companyResult.company && companyResult.company.name) {
+            companyNameResolved = companyResult.company.name;
+            console.log('Company name fetched:', companyNameResolved);
+          } else {
+            console.warn('Company not found for ID:', companyIdToFetch);
+          }
+        } catch (error) {
+          console.error('Error fetching company name:', error);
+          companyNameResolved = 'Unknown Company';
+        }
+      } else {
+        console.warn('No company ID available for verification');
+      }
+      
+      console.log('Verification data:', {
+        companyId: companyIdToFetch,
+        companyName: companyNameResolved,
+        managerCompanyId,
+        bookingCompanyId: selectedBooking.companyId
+      });
+      
+      const verificationEntry = {
+        verified: true,
+        verifiedBy: user.uid,
+        verifiedByName: user.displayName || user.email || 'Manager',
+        verifiedByRole: userProfile?.role || 'manager',
+        verifiedByCompanyId: companyIdToFetch || null,
+        verifiedByCompanyName: companyNameResolved,
+        verifiedAt: new Date().toISOString(),
+        bookingId: selectedBooking.id,
+        bookingNumber: selectedBooking.bookingNumber
+      };
+
+      const verificationData = {
+        [`documents.${documentType}.verified`]: true,
+        [`documents.${documentType}.verifiedBy`]: user.uid,
+        [`documents.${documentType}.verifiedByName`]: user.displayName || user.email || 'Manager',
+        [`documents.${documentType}.verifiedByRole`]: userProfile?.role || 'manager',
+        [`documents.${documentType}.verifiedByCompanyId`]: companyIdToFetch || null,
+        [`documents.${documentType}.verifiedByCompanyName`]: companyNameResolved,
+        [`documents.${documentType}.verifiedAt`]: new Date().toISOString(),
+        [`documents.${documentType}.lastVerifiedBy`]: user.uid,
+        [`documents.${documentType}.lastVerifiedAt`]: new Date().toISOString(),
+        [`documents.${documentType}.verificationHistory`]: [
+          ...(customerDocuments?.[documentType]?.verificationHistory || []),
+          verificationEntry
+        ]
+      };
+
+      const { error } = await updateUserProfile(selectedBooking.userId, verificationData);
+
+      if (error) {
+        alert(`Failed to verify document: ${error}`);
+      } else {
+        // Reload documents
+        const result = await getUserById(selectedBooking.userId);
+        if (result.user && result.user.documents) {
+          setCustomerDocuments(result.user.documents);
+        }
+        alert('Document verified successfully!');
+      }
+    } catch (error) {
+      console.error('Error verifying document:', error);
+      alert('Failed to verify document');
+    } finally {
+      setVerifyingDoc(null);
     }
   };
 
@@ -516,6 +636,17 @@ const BookingList = () => {
                 </div>
                 
                 <div className="flex flex-col gap-2">
+                  {booking.userId && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleViewDocuments(booking)}
+                      className="flex items-center gap-2"
+                    >
+                      <FiEye size={14} />
+                      View Documents
+                    </Button>
+                  )}
                   {booking.status === 'confirmed' && (
                     <>
                       <Button
@@ -580,6 +711,149 @@ const BookingList = () => {
             }
           </p>
         </Card>
+      )}
+
+      {/* Documents Modal */}
+      {showDocumentsModal && (
+        <div className="fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
+          <Card className="max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold text-gray-900">Customer Documents</h2>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setShowDocumentsModal(false);
+                  setSelectedBooking(null);
+                  setCustomerDocuments(null);
+                }}
+              >
+                <FiX size={16} />
+              </Button>
+            </div>
+
+            {loadingDocuments ? (
+              <div className="flex items-center justify-center py-12">
+                <Loading />
+              </div>
+            ) : !customerDocuments || Object.keys(customerDocuments).length === 0 ? (
+              <div className="text-center py-12">
+                <FiShield className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                <p className="text-gray-600">No documents uploaded by this customer</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* License Front */}
+                {customerDocuments['license-front']?.url && (
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="font-medium text-gray-900">License Front</h3>
+                      {customerDocuments['license-front'].verified ? (
+                        <span className="flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
+                          <FiCheckCircle size={12} />
+                          Verified
+                        </span>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleVerifyDocument('license-front')}
+                          disabled={verifyingDoc === 'license-front'}
+                          className="text-sm"
+                        >
+                          {verifyingDoc === 'license-front' ? 'Verifying...' : 'Verify'}
+                        </Button>
+                      )}
+                    </div>
+                    <img
+                      src={customerDocuments['license-front'].url}
+                      alt="License Front"
+                      className="w-full h-auto rounded-lg border border-gray-200"
+                    />
+                    {customerDocuments['license-front'].verified && customerDocuments['license-front'].verificationHistory && (
+                      <div className="mt-2 text-xs text-gray-600">
+                        Verified by {customerDocuments['license-front'].verifiedByName} on{' '}
+                        {new Date(customerDocuments['license-front'].verifiedAt).toLocaleDateString('en-IN')}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* License Back */}
+                {customerDocuments['license-back']?.url && (
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="font-medium text-gray-900">License Back</h3>
+                      {customerDocuments['license-back'].verified ? (
+                        <span className="flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
+                          <FiCheckCircle size={12} />
+                          Verified
+                        </span>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleVerifyDocument('license-back')}
+                          disabled={verifyingDoc === 'license-back'}
+                          className="text-sm"
+                        >
+                          {verifyingDoc === 'license-back' ? 'Verifying...' : 'Verify'}
+                        </Button>
+                      )}
+                    </div>
+                    <img
+                      src={customerDocuments['license-back'].url}
+                      alt="License Back"
+                      className="w-full h-auto rounded-lg border border-gray-200"
+                    />
+                    {customerDocuments['license-back'].verified && customerDocuments['license-back'].verificationHistory && (
+                      <div className="mt-2 text-xs text-gray-600">
+                        Verified by {customerDocuments['license-back'].verifiedByName} on{' '}
+                        {new Date(customerDocuments['license-back'].verifiedAt).toLocaleDateString('en-IN')}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Aadhar Front */}
+                {customerDocuments['aadhar-front']?.url && (
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="font-medium text-gray-900">Aadhar Front</h3>
+                      {customerDocuments['aadhar-front'].verified ? (
+                        <span className="flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
+                          <FiCheckCircle size={12} />
+                          Verified
+                        </span>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleVerifyDocument('aadhar-front')}
+                          disabled={verifyingDoc === 'aadhar-front'}
+                          className="text-sm"
+                        >
+                          {verifyingDoc === 'aadhar-front' ? 'Verifying...' : 'Verify'}
+                        </Button>
+                      )}
+                    </div>
+                    <img
+                      src={customerDocuments['aadhar-front'].url}
+                      alt="Aadhar Front"
+                      className="w-full h-auto rounded-lg border border-gray-200"
+                    />
+                    {customerDocuments['aadhar-front'].verified && customerDocuments['aadhar-front'].verificationHistory && (
+                      <div className="mt-2 text-xs text-gray-600">
+                        Verified by {customerDocuments['aadhar-front'].verifiedByName} on{' '}
+                        {new Date(customerDocuments['aadhar-front'].verifiedAt).toLocaleDateString('en-IN')}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        </div>
       )}
     </ManagerLayout>
   );

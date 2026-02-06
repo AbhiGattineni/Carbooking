@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { 
-  FiHome, FiGrid, FiUsers, FiTruck, FiCalendar, FiSettings,
+  FiHome, FiGrid, FiUsers, FiTruck, FiCalendar, FiSettings, FiShield,
   FiChevronLeft, FiChevronRight
 } from 'react-icons/fi';
 
@@ -14,6 +14,7 @@ const AdminSidebar = ({ collapsed, setCollapsed }) => {
     { path: '/admin/managers', label: 'Managers', icon: FiUsers },
     { path: '/admin/cars', label: 'All Cars', icon: FiTruck },
     { path: '/admin/bookings', label: 'All Bookings', icon: FiCalendar },
+    { path: '/admin/verifications', label: 'Document Verifications', icon: FiShield },
     { path: '/admin/settings', label: 'Settings', icon: FiSettings },
   ];
   

@@ -126,6 +126,13 @@ export const uploadProfilePhoto = async (file, userId) => {
   return await uploadImage(file, path);
 };
 
+// Upload user documents (license, Aadhar)
+export const uploadUserDocument = async (file, userId, documentType) => {
+  // documentType: 'license-front', 'license-back', 'aadhar-front'
+  const path = `users/${userId}/documents/${documentType}`;
+  return await uploadImage(file, path);
+};
+
 // Delete image from storage
 export const deleteImage = async (imagePath) => {
   try {

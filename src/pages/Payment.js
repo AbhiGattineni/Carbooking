@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { FiCreditCard, FiCalendar, FiClock, FiShield } from 'react-icons/fi';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { FiCreditCard, FiCalendar, FiClock, FiShield, FiCheckCircle, FiAlertCircle, FiXCircle } from 'react-icons/fi';
 import { Card, Button, Loading } from '../components/common';
 import Navbar from '../components/Navbar';
 import { formatDateTime } from '../data/carsData';
 import { useAuth } from '../context/AuthContext';
 import { createBooking } from '../firebase/bookings';
+import { getUserById } from '../firebase/users';
 
 const Payment = () => {
   const location = useLocation();
@@ -14,6 +15,8 @@ const Payment = () => {
   const [bookingData, setBookingData] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('phonepe');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [userDocuments, setUserDocuments] = useState(null);
+  const [checkingDocuments, setCheckingDocuments] = useState(true);
 
   useEffect(() => {
     if (!location.state) {
@@ -21,11 +24,51 @@ const Payment = () => {
       return;
     }
     setBookingData(location.state);
-  }, [location, navigate]);
+    
+    // Check user documents
+    const checkDocuments = async () => {
+      if (user?.uid) {
+        try {
+          const result = await getUserById(user.uid);
+          if (result.user) {
+            setUserDocuments(result.user.documents || {});
+          }
+        } catch (error) {
+          console.error('Error checking documents:', error);
+        }
+      }
+      setCheckingDocuments(false);
+    };
+    
+    checkDocuments();
+  }, [location, navigate, user]);
+
+  // Check if all documents are uploaded
+  const hasAllDocuments = () => {
+    return userDocuments?.['license-front']?.url &&
+           userDocuments?.['license-back']?.url &&
+           userDocuments?.['aadhar-front']?.url;
+  };
+
+  // Check if all documents are verified
+  const areAllDocumentsVerified = () => {
+    return userDocuments?.['license-front']?.verified &&
+           userDocuments?.['license-back']?.verified &&
+           userDocuments?.['aadhar-front']?.verified;
+  };
 
   const handlePayment = async () => {
     if (!user) {
       navigate('/login', { state: { from: '/payment' } });
+      return;
+    }
+
+    // Check if documents are uploaded
+    if (!hasAllDocuments()) {
+      if (!window.confirm('Please upload all required documents (License front/back and Aadhar front) before booking. Would you like to go to your profile to upload them now?')) {
+        return;
+      }
+      navigate('/profile');
       return;
     }
 
@@ -171,6 +214,65 @@ const Payment = () => {
               </div>
             </Card>
 
+            {/* Document Status */}
+            {checkingDocuments ? (
+              <Card className="p-4 sm:p-6 border-0 shadow-soft">
+                <div className="flex items-center justify-center py-4">
+                  <Loading />
+                </div>
+              </Card>
+            ) : (
+              <Card className="p-4 sm:p-6 border-0 shadow-soft">
+                <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4 flex items-center gap-2">
+                  <FiShield className="w-5 h-5" />
+                  Document Verification
+                </h2>
+                
+                {!hasAllDocuments() ? (
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                    <div className="flex items-start gap-3">
+                      <FiXCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-red-900 mb-1">Documents Required</p>
+                        <p className="text-sm text-red-700 mb-3">
+                          Please upload all required documents (License front/back and Aadhar front) before proceeding with the booking.
+                        </p>
+                        <Link to="/profile">
+                          <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                            Upload Documents
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                ) : areAllDocumentsVerified() ? (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                    <div className="flex items-start gap-3">
+                      <FiCheckCircle className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-green-900 mb-1">All Documents Verified</p>
+                        <p className="text-sm text-green-700">
+                          Your documents have been verified. You can proceed with the booking.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                    <div className="flex items-start gap-3">
+                      <FiAlertCircle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-yellow-900 mb-1">Documents Pending Verification</p>
+                        <p className="text-sm text-yellow-700">
+                          Your documents have been uploaded and are pending verification. You can proceed with the booking, but verification will be completed at the time of car pickup.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </Card>
+            )}
+
             {/* Payment Method */}
             <Card className="p-4 sm:p-6 border-0 shadow-soft">
               <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4">Payment Method</h2>
@@ -266,10 +368,10 @@ const Payment = () => {
                 size="lg"
                 onClick={handlePayment}
                 isLoading={isProcessing}
-                disabled={isProcessing || paymentMethod === 'card'}
+                disabled={isProcessing || paymentMethod === 'card' || !hasAllDocuments()}
                 className="gradient-primary text-white shadow-soft mb-3 sm:mb-4 text-sm sm:text-base"
               >
-                {isProcessing ? 'Processing...' : `Pay ₹${finalTotal.toFixed(2)}`}
+                {isProcessing ? 'Processing...' : !hasAllDocuments() ? 'Upload Documents First' : `Pay ₹${finalTotal.toFixed(2)}`}
               </Button>
 
               <div className="p-4 bg-green-50 border border-green-200 rounded-xl">
