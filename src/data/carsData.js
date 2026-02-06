@@ -440,14 +440,10 @@ export const getBlockedHoursForDate = (carId, date, bookingsList = null, blocksL
   
   // Process car blocks
   if (blocksList && Array.isArray(blocksList)) {
-    console.log(`Processing ${blocksList.length} blocks for car ${carId} on date ${date}`);
     blocksList.forEach(block => {
       if (block.carId !== carId) {
-        console.log(`Block ${block.id} is for different car: ${block.carId} !== ${carId}`);
         return;
       }
-      
-      console.log(`Processing block ${block.id}:`, block);
       const startIST = getISTDateAndHour(block.fromDateTime);
       const endIST = getISTDateAndHour(block.toDateTime);
       
@@ -481,7 +477,6 @@ export const getBlockedHoursForDate = (carId, date, bookingsList = null, blocksL
         return;
       }
       
-      console.log(`Block ${block.id} adds blocked hours: ${startHour} to ${endHour} on date ${date}`);
       blockedRanges.push({
         from: startHour,
         to: endHour,
@@ -489,11 +484,8 @@ export const getBlockedHoursForDate = (carId, date, bookingsList = null, blocksL
         type: 'block'
       });
     });
-  } else {
-    console.log('No blocks list provided or not an array:', blocksList);
   }
   
-  console.log(`Total blocked ranges for ${carId} on ${date}:`, blockedRanges);
   return blockedRanges;
 };
 

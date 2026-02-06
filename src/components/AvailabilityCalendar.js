@@ -79,9 +79,6 @@ const AvailabilityCalendar = ({ carId, selectedDate, onDateSelect, minDate, book
       const isPast = isDateInPast(date);
       const isSelected = selectedDate === dateStr;
       const availabilityStatus = !isPast ? getDateAvailabilityStatus(carId, dateStr, bookings, blocks) : 'unavailable';
-      if (!isPast && dateStr === '2026-02-10') {
-        console.log(`Date ${dateStr} availability:`, availabilityStatus, 'bookings:', bookings, 'blocks:', blocks);
-      }
 
       let statusClass = '';
       let statusDot = '';
@@ -115,13 +112,13 @@ const AvailabilityCalendar = ({ carId, selectedDate, onDateSelect, minDate, book
         <div
           key={day}
           onClick={() => !isPast && handleDateClick(day)}
-          className={`h-8 sm:h-10 flex flex-col items-center justify-center border rounded-lg transition-all ${
-            isPast ? statusClass : `${statusClass} hover:scale-105 active:scale-95`
+          className={`h-10 sm:h-12 flex flex-col items-center justify-center border-2 rounded-xl transition-all ${
+            isPast ? statusClass : `${statusClass} hover:scale-110 hover:shadow-md active:scale-95`
           }`}
         >
-          <span className="text-xs sm:text-sm font-medium">{day}</span>
+          <span className="text-sm sm:text-base font-semibold">{day}</span>
           {!isPast && (
-            <span className={`w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full mt-0.5 ${statusDot}`}></span>
+            <span className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full mt-1 shadow-sm ${statusDot}`}></span>
           )}
         </div>
       );
@@ -142,56 +139,56 @@ const AvailabilityCalendar = ({ carId, selectedDate, onDateSelect, minDate, book
   const canGoPrev = currentMonth > minMonth;
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
-      <div className="flex items-center justify-between mb-4 sm:mb-6">
+    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-7">
+      <div className="flex items-center justify-between mb-5 sm:mb-7">
         <button
           onClick={() => navigateMonth('prev')}
           disabled={!canGoPrev}
-          className={`p-1.5 sm:p-2 rounded-lg transition-colors ${
+          className={`p-2 sm:p-2.5 rounded-xl transition-all ${
             canGoPrev 
-              ? 'hover:bg-gray-100 cursor-pointer' 
-              : 'opacity-40 cursor-not-allowed'
+              ? 'hover:bg-gray-50 hover:shadow-sm cursor-pointer active:scale-95' 
+              : 'opacity-30 cursor-not-allowed'
           }`}
         >
-          <FiChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-gray-600" />
+          <FiChevronLeft className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700" />
         </button>
-        <h3 className="text-base sm:text-lg font-bold text-gray-900 text-center px-2">
+        <h3 className="text-lg sm:text-xl font-bold text-gray-900 text-center px-3">
           <span className="hidden sm:inline">{monthNames[currentMonth.getMonth()]} </span>
           <span className="sm:hidden">{monthNames[currentMonth.getMonth()].substring(0, 3)} </span>
           {currentMonth.getFullYear()}
         </h3>
         <button
           onClick={() => navigateMonth('next')}
-          className="p-1.5 sm:p-2 hover:bg-gray-100 rounded-lg transition-colors"
+          className="p-2 sm:p-2.5 hover:bg-gray-50 hover:shadow-sm rounded-xl transition-all active:scale-95"
         >
-          <FiChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-gray-600" />
+          <FiChevronRight className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700" />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-3 sm:mb-4">
+      <div className="grid grid-cols-7 gap-2 sm:gap-3 mb-4 sm:mb-5">
         {weekDays.map(day => (
-          <div key={day} className="text-center text-xs sm:text-sm font-semibold text-gray-600 py-1 sm:py-2">
+          <div key={day} className="text-center text-xs sm:text-sm font-bold text-gray-500 py-2 sm:py-3 uppercase tracking-wide">
             {day}
           </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1 sm:gap-2">
+      <div className="grid grid-cols-7 gap-2 sm:gap-3">
         {renderCalendar()}
       </div>
 
-      <div className="mt-4 sm:mt-6 flex flex-wrap items-center justify-center gap-3 sm:gap-6 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-green-500"></span>
-          <span className="text-gray-600">Available</span>
+      <div className="mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-gray-100 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs sm:text-sm">
+        <div className="flex items-center gap-2.5">
+          <span className="w-3.5 h-3.5 rounded-full bg-green-500 shadow-sm"></span>
+          <span className="text-gray-700 font-medium">Available</span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-yellow-500"></span>
-          <span className="text-gray-600">Limited</span>
+        <div className="flex items-center gap-2.5">
+          <span className="w-3.5 h-3.5 rounded-full bg-yellow-500 shadow-sm"></span>
+          <span className="text-gray-700 font-medium">Limited</span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-red-500"></span>
-          <span className="text-gray-600">Unavailable</span>
+        <div className="flex items-center gap-2.5">
+          <span className="w-3.5 h-3.5 rounded-full bg-red-500 shadow-sm"></span>
+          <span className="text-gray-700 font-medium">Unavailable</span>
         </div>
       </div>
     </div>

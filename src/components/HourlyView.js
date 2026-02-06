@@ -13,9 +13,6 @@ const HourlyView = ({ carId, date, bookings = null, blocks = null }) => {
   }
 
   const blockedHours = getBlockedHoursForDate(carId, date, bookings, blocks);
-  console.log('HourlyView - Blocked hours:', blockedHours, 'for date:', date, 'carId:', carId);
-  console.log('HourlyView - Bookings:', bookings);
-  console.log('HourlyView - Blocks:', blocks);
   
   // Check if an hour is blocked
   const isHourBlocked = (hour) => {

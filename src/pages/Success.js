@@ -31,7 +31,8 @@ const Success = () => {
   };
 
   const handleDownloadReceipt = () => {
-    alert('Receipt download feature will be implemented soon!');
+    // Receipt download feature will be implemented soon
+    // For now, this is a placeholder
   };
 
   if (!bookingData) {

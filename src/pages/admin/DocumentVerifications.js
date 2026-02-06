@@ -37,7 +37,6 @@ const DocumentVerifications = () => {
       (companiesResult.companies || []).forEach(company => {
         companyMap[company.id] = company;
       });
-      console.log("companyData", companyMap);
       setCompanies(companyMap);
 
       // Create verifier to company map (for managers)
@@ -70,7 +69,6 @@ const DocumentVerifications = () => {
         return verification;
       });
 
-      console.log("verifications", enhancedVerifications);
       setVerifications(enhancedVerifications);
     } catch (error) {
       console.error('Error loading data:', error);

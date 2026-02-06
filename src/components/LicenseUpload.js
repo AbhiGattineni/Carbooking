@@ -95,7 +95,8 @@ const LicenseUpload = ({ onUploadComplete, required = true }) => {
       modal.appendChild(container);
       document.body.appendChild(modal);
     } catch (error) {
-      alert('Camera access denied. Please upload an image instead.');
+      // Camera access denied - user can upload image instead
+      // Camera access denied - user can upload image instead
     }
   };
 

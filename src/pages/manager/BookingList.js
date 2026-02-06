@@ -5,7 +5,7 @@ import {
   FiEdit2, FiX, FiCheck, FiAlertCircle, FiPlus, FiShield, FiCheckCircle, FiEye
 } from 'react-icons/fi';
 import { ManagerLayout } from '../../components/layout';
-import { Card, Button, Loading } from '../../components/common';
+import { Card, Button, Loading, AlertModal, ConfirmDialog, Modal } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { getBookingsByCompany, updateBooking, cancelBooking, createBooking } from '../../firebase/bookings';
 import { getCarsByCompany } from '../../firebase/cars';
@@ -26,8 +26,10 @@ const BookingList = () => {
     customerName: '',
     customerEmail: '',
     customerPhone: '',
-    fromDateTime: '',
-    toDateTime: '',
+    fromDate: '',
+    fromTime: '10',
+    toDate: '',
+    toTime: '10',
     totalAmount: '',
     notes: ''
   });
@@ -38,6 +40,11 @@ const BookingList = () => {
   const [customerDocuments, setCustomerDocuments] = useState(null);
   const [loadingDocuments, setLoadingDocuments] = useState(false);
   const [verifyingDoc, setVerifyingDoc] = useState(null);
+  const [alert, setAlert] = useState({ isOpen: false, type: 'success', title: '', message: '' });
+  const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, message: '', onConfirm: null, title: '', type: 'warning' });
+  const [cancelReason, setCancelReason] = useState('');
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [bookingToCancel, setBookingToCancel] = useState(null);
 
   useEffect(() => {
     if (managerCompanyId) {
@@ -78,28 +85,53 @@ const BookingList = () => {
   });
 
   // Handle status update
-  const handleStatusUpdate = async (bookingId, newStatus) => {
-    if (!window.confirm(`Are you sure you want to change the booking status to ${newStatus}?`)) {
-      return;
-    }
-    
-    try {
-      const result = await updateBooking(bookingId, { status: newStatus });
-      if (result.error) {
-        alert(`Failed to update status: ${result.error}`);
-      } else {
-        loadData();
+  const handleStatusUpdate = (bookingId, newStatus) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Change Booking Status',
+      message: `Are you sure you want to change the booking status to ${newStatus}?`,
+      type: 'warning',
+      onConfirm: async () => {
+        try {
+          const result = await updateBooking(bookingId, { status: newStatus });
+          if (result.error) {
+            setAlert({
+              isOpen: true,
+              type: 'error',
+              title: 'Update Failed',
+              message: result.error || 'Failed to update status. Please try again.'
+            });
+          } else {
+            setAlert({
+              isOpen: true,
+              type: 'success',
+              title: 'Status Updated',
+              message: `Booking status has been changed to ${newStatus}.`
+            });
+            loadData();
+          }
+        } catch (error) {
+          console.error('Error updating booking:', error);
+          setAlert({
+            isOpen: true,
+            type: 'error',
+            title: 'Update Failed',
+            message: 'Failed to update booking status. Please try again.'
+          });
+        }
       }
-    } catch (error) {
-      console.error('Error updating booking:', error);
-      alert('Failed to update booking status');
-    }
+    });
   };
 
   // Handle view documents
   const handleViewDocuments = async (booking) => {
     if (!booking.userId) {
-      alert('User ID not available for this booking');
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'User Not Found',
+        message: 'User ID not available for this booking.'
+      });
       return;
     }
 
@@ -117,7 +149,12 @@ const BookingList = () => {
       }
     } catch (error) {
       console.error('Error loading documents:', error);
-      alert('Failed to load documents');
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Load Failed',
+        message: 'Failed to load documents. Please try again.'
+      });
     } finally {
       setLoadingDocuments(false);
     }
@@ -142,7 +179,6 @@ const BookingList = () => {
           const companyResult = await getCompanyById(companyIdToFetch);
           if (companyResult.company && companyResult.company.name) {
             companyNameResolved = companyResult.company.name;
-            console.log('Company name fetched:', companyNameResolved);
           } else {
             console.warn('Company not found for ID:', companyIdToFetch);
           }
@@ -153,13 +189,6 @@ const BookingList = () => {
       } else {
         console.warn('No company ID available for verification');
       }
-      
-      console.log('Verification data:', {
-        companyId: companyIdToFetch,
-        companyName: companyNameResolved,
-        managerCompanyId,
-        bookingCompanyId: selectedBooking.companyId
-      });
       
       const verificationEntry = {
         verified: true,
@@ -192,38 +221,85 @@ const BookingList = () => {
       const { error } = await updateUserProfile(selectedBooking.userId, verificationData);
 
       if (error) {
-        alert(`Failed to verify document: ${error}`);
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Verification Failed',
+          message: `Failed to verify document: ${error}`
+        });
       } else {
         // Reload documents
         const result = await getUserById(selectedBooking.userId);
         if (result.user && result.user.documents) {
           setCustomerDocuments(result.user.documents);
         }
-        alert('Document verified successfully!');
+        setAlert({
+          isOpen: true,
+          type: 'success',
+          title: 'Document Verified',
+          message: 'Document verified successfully!'
+        });
       }
     } catch (error) {
       console.error('Error verifying document:', error);
-      alert('Failed to verify document');
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Verification Failed',
+        message: 'Failed to verify document. Please try again.'
+      });
     } finally {
       setVerifyingDoc(null);
     }
   };
 
   // Handle cancel booking
-  const handleCancelBooking = async (booking) => {
-    const reason = window.prompt('Please provide a reason for cancellation:');
-    if (!reason) return;
-    
+  const handleCancelBooking = (booking) => {
+    setBookingToCancel(booking);
+    setCancelReason('');
+    setShowCancelDialog(true);
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!cancelReason.trim()) {
+      setAlert({
+        isOpen: true,
+        type: 'warning',
+        title: 'Reason Required',
+        message: 'Please provide a reason for cancellation.'
+      });
+      return;
+    }
+
     try {
-      const result = await cancelBooking(booking.id, reason, 'manager');
+      const result = await cancelBooking(bookingToCancel.id, cancelReason.trim(), 'manager');
       if (result.error) {
-        alert(`Failed to cancel booking: ${result.error}`);
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Cancellation Failed',
+          message: result.error || 'Failed to cancel booking. Please try again.'
+        });
       } else {
+        setAlert({
+          isOpen: true,
+          type: 'success',
+          title: 'Booking Cancelled',
+          message: 'Booking has been cancelled successfully.'
+        });
+        setShowCancelDialog(false);
+        setBookingToCancel(null);
+        setCancelReason('');
         loadData();
       }
     } catch (error) {
       console.error('Error cancelling booking:', error);
-      alert('Failed to cancel booking');
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Cancellation Failed',
+        message: 'Failed to cancel booking. Please try again.'
+      });
     }
   };
 
@@ -245,18 +321,22 @@ const BookingList = () => {
     if (!offlineBookingData.carId) errors.carId = 'Please select a car';
     if (!offlineBookingData.customerName?.trim()) errors.customerName = 'Customer name is required';
     if (!offlineBookingData.customerPhone?.trim()) errors.customerPhone = 'Customer phone is required';
-    if (!offlineBookingData.fromDateTime) errors.fromDateTime = 'Start date/time is required';
-    if (!offlineBookingData.toDateTime) errors.toDateTime = 'End date/time is required';
+    if (!offlineBookingData.fromDate) errors.fromDate = 'Start date is required';
+    if (!offlineBookingData.fromTime) errors.fromTime = 'Start time is required';
+    if (!offlineBookingData.toDate) errors.toDate = 'End date is required';
+    if (!offlineBookingData.toTime) errors.toTime = 'End time is required';
     if (!offlineBookingData.totalAmount || Number(offlineBookingData.totalAmount) <= 0) {
       errors.totalAmount = 'Valid amount is required';
     }
     
     // Check date logic
-    if (offlineBookingData.fromDateTime && offlineBookingData.toDateTime) {
-      const from = new Date(offlineBookingData.fromDateTime);
-      const to = new Date(offlineBookingData.toDateTime);
+    if (offlineBookingData.fromDate && offlineBookingData.toDate && offlineBookingData.fromTime && offlineBookingData.toTime) {
+      const fromDateTime = `${offlineBookingData.fromDate}T${offlineBookingData.fromTime}:00`;
+      const toDateTime = `${offlineBookingData.toDate}T${offlineBookingData.toTime}:00`;
+      const from = new Date(fromDateTime);
+      const to = new Date(toDateTime);
       if (to <= from) {
-        errors.toDateTime = 'End date/time must be after start date/time';
+        errors.toDate = 'End date/time must be after start date/time';
       }
     }
     
@@ -274,12 +354,16 @@ const BookingList = () => {
     try {
       const selectedCar = cars.find(c => c.id === offlineBookingData.carId);
       
+      // Convert date and time to IST timezone string
+      const fromDateTimeIST = `${offlineBookingData.fromDate}T${offlineBookingData.fromTime.padStart(2, '0')}:00:00+05:30`;
+      const toDateTimeIST = `${offlineBookingData.toDate}T${offlineBookingData.toTime.padStart(2, '0')}:00:00+05:30`;
+      
       const bookingData = {
         companyId: managerCompanyId,
         carId: offlineBookingData.carId,
         userId: null, // Offline booking - no user account
-        fromDateTime: offlineBookingData.fromDateTime,
-        toDateTime: offlineBookingData.toDateTime,
+        fromDateTime: fromDateTimeIST,
+        toDateTime: toDateTimeIST,
         totalAmount: Number(offlineBookingData.totalAmount),
         status: 'confirmed',
         paymentStatus: 'paid', // Offline bookings are typically paid
@@ -300,17 +384,29 @@ const BookingList = () => {
       const result = await createBooking(bookingData);
       
       if (result.error) {
-        alert(`Failed to create booking: ${result.error}`);
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Booking Failed',
+          message: result.error || 'Failed to create booking. Please try again.'
+        });
       } else {
-        alert('Offline booking created successfully!');
+        setAlert({
+          isOpen: true,
+          type: 'success',
+          title: 'Booking Created',
+          message: 'Offline booking created successfully!'
+        });
         setShowOfflineBookingForm(false);
         setOfflineBookingData({
           carId: '',
           customerName: '',
           customerEmail: '',
           customerPhone: '',
-          fromDateTime: '',
-          toDateTime: '',
+          fromDate: '',
+          fromTime: '10',
+          toDate: '',
+          toTime: '10',
           totalAmount: '',
           notes: ''
         });
@@ -318,7 +414,12 @@ const BookingList = () => {
       }
     } catch (error) {
       console.error('Error creating offline booking:', error);
-      alert('Failed to create offline booking');
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Booking Failed',
+        message: 'Failed to create offline booking. Please try again.'
+      });
     } finally {
       setSubmitting(false);
     }
@@ -505,41 +606,111 @@ const BookingList = () => {
                   </div>
                 </div>
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Start Date & Time *
-                    </label>
-                    <input
-                      type="datetime-local"
-                      name="fromDateTime"
-                      value={offlineBookingData.fromDateTime}
-                      onChange={handleOfflineBookingChange}
-                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent ${
-                        offlineBookingErrors.fromDateTime ? 'border-red-500' : 'border-gray-300'
-                      }`}
-                    />
-                    {offlineBookingErrors.fromDateTime && (
-                      <p className="text-red-500 text-sm mt-1">{offlineBookingErrors.fromDateTime}</p>
-                    )}
+                {/* Start Date & Time */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-3">
+                    Start Date & Time *
+                  </label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                        Date
+                      </label>
+                      <input
+                        type="date"
+                        name="fromDate"
+                        value={offlineBookingData.fromDate}
+                        onChange={handleOfflineBookingChange}
+                        min={new Date().toISOString().split('T')[0]}
+                        className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 ${
+                          offlineBookingErrors.fromDate ? 'border-red-500' : 'border-gray-200'
+                        }`}
+                      />
+                      {offlineBookingErrors.fromDate && (
+                        <p className="text-red-500 text-xs mt-1">{offlineBookingErrors.fromDate}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                        Time (Hour)
+                      </label>
+                      <select
+                        name="fromTime"
+                        value={offlineBookingData.fromTime}
+                        onChange={handleOfflineBookingChange}
+                        className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 ${
+                          offlineBookingErrors.fromTime ? 'border-red-500' : 'border-gray-200'
+                        }`}
+                      >
+                        {Array.from({ length: 24 }, (_, i) => {
+                          const hour = i;
+                          const period = hour >= 12 ? 'PM' : 'AM';
+                          const hour12 = hour % 12 || 12;
+                          return (
+                            <option key={hour} value={hour}>
+                              {hour12}:00 {period}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      {offlineBookingErrors.fromTime && (
+                        <p className="text-red-500 text-xs mt-1">{offlineBookingErrors.fromTime}</p>
+                      )}
+                    </div>
                   </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      End Date & Time *
-                    </label>
-                    <input
-                      type="datetime-local"
-                      name="toDateTime"
-                      value={offlineBookingData.toDateTime}
-                      onChange={handleOfflineBookingChange}
-                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent ${
-                        offlineBookingErrors.toDateTime ? 'border-red-500' : 'border-gray-300'
-                      }`}
-                    />
-                    {offlineBookingErrors.toDateTime && (
-                      <p className="text-red-500 text-sm mt-1">{offlineBookingErrors.toDateTime}</p>
-                    )}
+                </div>
+                
+                {/* End Date & Time */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-3">
+                    End Date & Time *
+                  </label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                        Date
+                      </label>
+                      <input
+                        type="date"
+                        name="toDate"
+                        value={offlineBookingData.toDate}
+                        onChange={handleOfflineBookingChange}
+                        min={offlineBookingData.fromDate || new Date().toISOString().split('T')[0]}
+                        className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 ${
+                          offlineBookingErrors.toDate ? 'border-red-500' : 'border-gray-200'
+                        }`}
+                      />
+                      {offlineBookingErrors.toDate && (
+                        <p className="text-red-500 text-xs mt-1">{offlineBookingErrors.toDate}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                        Time (Hour)
+                      </label>
+                      <select
+                        name="toTime"
+                        value={offlineBookingData.toTime}
+                        onChange={handleOfflineBookingChange}
+                        className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 ${
+                          offlineBookingErrors.toTime ? 'border-red-500' : 'border-gray-200'
+                        }`}
+                      >
+                        {Array.from({ length: 24 }, (_, i) => {
+                          const hour = i;
+                          const period = hour >= 12 ? 'PM' : 'AM';
+                          const hour12 = hour % 12 || 12;
+                          return (
+                            <option key={hour} value={hour}>
+                              {hour12}:00 {period}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      {offlineBookingErrors.toTime && (
+                        <p className="text-red-500 text-xs mt-1">{offlineBookingErrors.toTime}</p>
+                      )}
+                    </div>
                   </div>
                 </div>
                 
@@ -855,6 +1026,68 @@ const BookingList = () => {
           </Card>
         </div>
       )}
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ ...alert, isOpen: false })}
+        type={alert.type}
+        title={alert.title}
+        message={alert.message}
+      />
+
+      {/* Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+        onConfirm={confirmDialog.onConfirm}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        type={confirmDialog.type}
+      />
+
+      {/* Cancel Booking Dialog */}
+      <Modal
+        isOpen={showCancelDialog}
+        onClose={() => {
+          setShowCancelDialog(false);
+          setBookingToCancel(null);
+          setCancelReason('');
+        }}
+        title="Cancel Booking"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-gray-700">
+            Please provide a reason for cancellation:
+          </p>
+          <textarea
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            placeholder="Enter cancellation reason..."
+            className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 resize-none"
+            rows="4"
+          />
+          <div className="flex justify-end gap-3 pt-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowCancelDialog(false);
+                setBookingToCancel(null);
+                setCancelReason('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleConfirmCancel}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              Confirm Cancellation
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </ManagerLayout>
   );
 };

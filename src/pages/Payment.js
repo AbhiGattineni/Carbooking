@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { FiCreditCard, FiCalendar, FiClock, FiShield, FiCheckCircle, FiAlertCircle, FiXCircle } from 'react-icons/fi';
-import { Card, Button, Loading } from '../components/common';
+import { Card, Button, Loading, AlertModal, ConfirmDialog } from '../components/common';
 import Navbar from '../components/Navbar';
 import { formatDateTime } from '../data/carsData';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +17,8 @@ const Payment = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [userDocuments, setUserDocuments] = useState(null);
   const [checkingDocuments, setCheckingDocuments] = useState(true);
+  const [alert, setAlert] = useState({ isOpen: false, type: 'success', title: '', message: '' });
+  const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, message: '', onConfirm: null, title: '', type: 'warning', confirmText: 'Confirm', cancelText: 'Cancel' });
 
   useEffect(() => {
     if (!location.state) {
@@ -65,10 +67,17 @@ const Payment = () => {
 
     // Check if documents are uploaded
     if (!hasAllDocuments()) {
-      if (!window.confirm('Please upload all required documents (License front/back and Aadhar front) before booking. Would you like to go to your profile to upload them now?')) {
-        return;
-      }
-      navigate('/profile');
+      setConfirmDialog({
+        isOpen: true,
+        title: 'Documents Required',
+        message: 'Please upload all required documents (License front/back and Aadhar front) before booking. Would you like to go to your profile to upload them now?',
+        type: 'warning',
+        confirmText: 'Go to Profile',
+        cancelText: 'Cancel',
+        onConfirm: () => {
+          navigate('/profile');
+        }
+      });
       return;
     }
 
@@ -113,7 +122,12 @@ const Payment = () => {
       const result = await createBooking(bookingDataToSave);
       
       if (result.error) {
-        alert(`Failed to create booking: ${result.error}`);
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Booking Failed',
+          message: result.error || 'Failed to create booking. Please try again.'
+        });
         setIsProcessing(false);
         return;
       }
@@ -129,7 +143,12 @@ const Payment = () => {
       });
     } catch (error) {
       console.error('Error creating booking:', error);
-      alert('Failed to create booking. Please try again.');
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Booking Failed',
+        message: 'Failed to create booking. Please try again.'
+      });
       setIsProcessing(false);
     }
   };
@@ -387,6 +406,27 @@ const Payment = () => {
           </div>
         </div>
       </div>
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ ...alert, isOpen: false })}
+        type={alert.type}
+        title={alert.title}
+        message={alert.message}
+      />
+
+      {/* Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+        onConfirm={confirmDialog.onConfirm}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        type={confirmDialog.type}
+        confirmText={confirmDialog.confirmText}
+        cancelText={confirmDialog.cancelText}
+      />
     </div>
   );
 };

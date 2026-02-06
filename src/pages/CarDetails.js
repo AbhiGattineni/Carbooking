@@ -86,22 +86,12 @@ const CarDetails = () => {
           activeBookings = bookingsResult.bookings.filter(
             b => b.status === 'confirmed' || b.status === 'pending'
           );
-          console.log('All bookings from Firebase:', bookingsResult.bookings);
-          console.log('Active bookings (confirmed/pending):', activeBookings);
           setBookings(activeBookings);
-        } else {
-          console.log('No bookings found for car:', id);
         }
         
         if (blocksResult.blocks) {
-          console.log('Car Blocks loaded:', blocksResult.blocks);
           setCarBlocks(blocksResult.blocks);
-        } else {
-          console.log('No blocks found for car:', id);
         }
-        
-        console.log('Bookings loaded:', activeBookings);
-        console.log('Car loaded:', carResult.car);
       } catch (error) {
         console.error('Error loading car:', error);
       } finally {
@@ -439,15 +429,19 @@ const CarDetails = () => {
                     <FiCalendar className="inline w-4 h-4 mr-1" />
                     From Date
                   </label>
-                  <Input
+                  <input
                     type="date"
                     value={formData.fromDate}
                     onChange={(e) => handleFromDateChange(e.target.value)}
                     onFocus={() => setSelectingFor('from')}
-                    error={errors.fromDate}
-                    required
                     min={getMinDate()}
+                    className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 ${
+                      errors.fromDate ? 'border-red-500' : 'border-gray-200'
+                    }`}
                   />
+                  {errors.fromDate && (
+                    <p className="text-red-500 text-xs mt-1">{errors.fromDate}</p>
+                  )}
                 </div>
 
                 {/* From Time */}
@@ -481,16 +475,20 @@ const CarDetails = () => {
                     <FiCalendar className="inline w-4 h-4 mr-1" />
                     To Date
                   </label>
-                  <Input
+                  <input
                     type="date"
                     value={formData.toDate}
                     onChange={(e) => handleToDateChange(e.target.value)}
                     onFocus={() => setSelectingFor('to')}
-                    error={errors.toDate}
-                    required
                     min={getMinToDate()}
                     disabled={!formData.fromDate}
+                    className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 disabled:bg-gray-100 disabled:cursor-not-allowed ${
+                      errors.toDate ? 'border-red-500' : 'border-gray-200'
+                    }`}
                   />
+                  {errors.toDate && (
+                    <p className="text-red-500 text-xs mt-1">{errors.toDate}</p>
+                  )}
                 </div>
 
                 {/* To Time */}

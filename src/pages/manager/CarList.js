@@ -6,7 +6,7 @@ import {
   FiX, FiLock
 } from 'react-icons/fi';
 import { ManagerLayout } from '../../components/layout';
-import { Card, Button, Loading } from '../../components/common';
+import { Card, Button, Loading, AlertModal, ConfirmDialog } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { getCarsByCompany, toggleCarStatus, deleteCar, createCarBlock, getCarBlocks, deleteCarBlock } from '../../firebase/cars';
 
@@ -20,14 +20,20 @@ const CarList = () => {
   const [showBlockModal, setShowBlockModal] = useState(false);
   const [selectedCar, setSelectedCar] = useState(null);
   const [blockData, setBlockData] = useState({
-    fromDateTime: '',
-    toDateTime: '',
+    fromDate: '',
+    fromTime: '10',
+    toDate: '',
+    toTime: '10',
     reason: 'Offline booking',
     type: 'offline_booking'
   });
   const [blockErrors, setBlockErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [carBlocks, setCarBlocks] = useState({});
+  const [alert, setAlert] = useState({ isOpen: false, type: 'success', title: '', message: '' });
+  const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, message: '', onConfirm: null, title: '', type: 'warning' });
+  const [carToDelete, setCarToDelete] = useState(null);
+  const [blockToDelete, setBlockToDelete] = useState(null);
 
   useEffect(() => {
     if (managerCompanyId || isAdmin) {
@@ -61,25 +67,45 @@ const CarList = () => {
     setActiveDropdown(null);
   };
 
-  const handleDelete = async (car) => {
-    if (!window.confirm(`Are you sure you want to delete "${car.name}"? This action cannot be undone.`)) {
-      return;
-    }
-    
-    const result = await deleteCar(car.id);
-    
-    if (!result.error) {
-      setCars(cars.filter(c => c.id !== car.id));
-    }
-    setActiveDropdown(null);
+  const handleDelete = (car) => {
+    setCarToDelete(car);
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Delete Car',
+      message: `Are you sure you want to delete "${car.name}"? This action cannot be undone.`,
+      type: 'danger',
+      onConfirm: async () => {
+        const result = await deleteCar(car.id);
+        if (!result.error) {
+          setCars(cars.filter(c => c.id !== car.id));
+          setAlert({
+            isOpen: true,
+            type: 'success',
+            title: 'Car Deleted',
+            message: `"${car.name}" has been deleted successfully.`
+          });
+        } else {
+          setAlert({
+            isOpen: true,
+            type: 'error',
+            title: 'Delete Failed',
+            message: result.error || 'Failed to delete car. Please try again.'
+          });
+        }
+        setCarToDelete(null);
+        setActiveDropdown(null);
+      }
+    });
   };
 
   const handleOpenBlockModal = async (car) => {
     setSelectedCar(car);
     setShowBlockModal(true);
     setBlockData({
-      fromDateTime: '',
-      toDateTime: '',
+      fromDate: '',
+      fromTime: '10',
+      toDate: '',
+      toTime: '10',
       reason: 'Offline booking',
       type: 'offline_booking'
     });
@@ -101,14 +127,18 @@ const CarList = () => {
   const validateBlock = () => {
     const errors = {};
     
-    if (!blockData.fromDateTime) errors.fromDateTime = 'Start date/time is required';
-    if (!blockData.toDateTime) errors.toDateTime = 'End date/time is required';
+    if (!blockData.fromDate) errors.fromDate = 'Start date is required';
+    if (!blockData.fromTime) errors.fromTime = 'Start time is required';
+    if (!blockData.toDate) errors.toDate = 'End date is required';
+    if (!blockData.toTime) errors.toTime = 'End time is required';
     
-    if (blockData.fromDateTime && blockData.toDateTime) {
-      const from = new Date(blockData.fromDateTime);
-      const to = new Date(blockData.toDateTime);
+    if (blockData.fromDate && blockData.toDate && blockData.fromTime && blockData.toTime) {
+      const fromDateTime = `${blockData.fromDate}T${blockData.fromTime}:00`;
+      const toDateTime = `${blockData.toDate}T${blockData.toTime}:00`;
+      const from = new Date(fromDateTime);
+      const to = new Date(toDateTime);
       if (to <= from) {
-        errors.toDateTime = 'End date/time must be after start date/time';
+        errors.toDate = 'End date/time must be after start date/time';
       }
     }
     
@@ -116,17 +146,11 @@ const CarList = () => {
     return Object.keys(errors).length === 0;
   };
 
-  // Convert datetime-local value to IST timezone string
-  // datetime-local input gives us a string like "2026-02-17T10:00" (no timezone)
-  // We need to interpret this as IST and store it with +05:30 offset
-  const convertToIST = (datetimeLocal) => {
-    if (!datetimeLocal) return '';
-    // datetime-local format: "YYYY-MM-DDTHH:mm"
-    // Parse it directly as IST components (no timezone conversion)
-    const [datePart, timePart] = datetimeLocal.split('T');
-    const [hours, minutes = '00'] = timePart.split(':');
-    // Return in IST format: YYYY-MM-DDTHH:mm:00+05:30
-    return `${datePart}T${hours}:${minutes}:00+05:30`;
+  // Convert date and time to IST timezone string
+  const convertToIST = (date, time) => {
+    if (!date || !time) return '';
+    // Format: YYYY-MM-DDTHH:00:00+05:30
+    return `${date}T${time.padStart(2, '0')}:00:00+05:30`;
   };
 
   const handleCreateBlock = async (e) => {
@@ -135,39 +159,45 @@ const CarList = () => {
     if (!validateBlock()) return;
     
     if (!managerCompanyId) {
-      alert('Company ID not found. Please ensure you are assigned to a company.');
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Company Not Found',
+        message: 'Company ID not found. Please ensure you are assigned to a company.'
+      });
       return;
     }
     
     setSubmitting(true);
     
     try {
-      // Convert datetime-local values to IST timezone strings
-      const fromDateTimeIST = convertToIST(blockData.fromDateTime);
-      const toDateTimeIST = convertToIST(blockData.toDateTime);
-      
-      console.log('Creating block with:', {
-        carId: selectedCar.id,
-        companyId: managerCompanyId,
-        originalFrom: blockData.fromDateTime,
-        originalTo: blockData.toDateTime,
-        fromDateTimeIST,
-        toDateTimeIST,
-        userId: user?.uid
-      });
+      // Convert date and time to IST timezone strings
+      const fromDateTimeIST = convertToIST(blockData.fromDate, blockData.fromTime);
+      const toDateTimeIST = convertToIST(blockData.toDate, blockData.toTime);
       
       const result = await createCarBlock(selectedCar.id, managerCompanyId, {
-        ...blockData,
         fromDateTime: fromDateTimeIST,
         toDateTime: toDateTimeIST,
+        reason: blockData.reason,
+        type: blockData.type,
         createdBy: user?.uid || 'manager'
       });
       
       if (result.error) {
         console.error('Block creation error:', result.error);
-        alert(`Failed to create block: ${result.error}`);
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Block Failed',
+          message: `Failed to create block: ${result.error}`
+        });
       } else {
-        alert('Car blocked successfully!');
+        setAlert({
+          isOpen: true,
+          type: 'success',
+          title: 'Car Blocked',
+          message: 'Car blocked successfully!'
+        });
         setShowBlockModal(false);
         // Reload blocks
         const blocksResult = await getCarBlocks(selectedCar.id);
@@ -175,30 +205,57 @@ const CarList = () => {
       }
     } catch (error) {
       console.error('Error creating block:', error);
-      alert(`Failed to create block: ${error.message || error}`);
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Block Failed',
+        message: `Failed to create block: ${error.message || error}`
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDeleteBlock = async (blockId, carId) => {
-    if (!window.confirm('Are you sure you want to remove this block?')) {
-      return;
-    }
-    
-    try {
-      const result = await deleteCarBlock(blockId);
-      if (result.error) {
-        alert(`Failed to delete block: ${result.error}`);
-      } else {
-        // Reload blocks
-        const blocksResult = await getCarBlocks(carId);
-        setCarBlocks(prev => ({ ...prev, [carId]: blocksResult.blocks || [] }));
+  const handleDeleteBlock = (blockId, carId) => {
+    setBlockToDelete({ blockId, carId });
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Remove Block',
+      message: 'Are you sure you want to remove this block?',
+      type: 'warning',
+      onConfirm: async () => {
+        try {
+          const result = await deleteCarBlock(blockId);
+          if (result.error) {
+            setAlert({
+              isOpen: true,
+              type: 'error',
+              title: 'Delete Failed',
+              message: result.error || 'Failed to delete block. Please try again.'
+            });
+          } else {
+            // Reload blocks
+            const blocksResult = await getCarBlocks(carId);
+            setCarBlocks(prev => ({ ...prev, [carId]: blocksResult.blocks || [] }));
+            setAlert({
+              isOpen: true,
+              type: 'success',
+              title: 'Block Removed',
+              message: 'Car block has been removed successfully.'
+            });
+          }
+        } catch (error) {
+          console.error('Error deleting block:', error);
+          setAlert({
+            isOpen: true,
+            type: 'error',
+            title: 'Delete Failed',
+            message: 'Failed to delete block. Please try again.'
+          });
+        }
+        setBlockToDelete(null);
       }
-    } catch (error) {
-      console.error('Error deleting block:', error);
-      alert('Failed to delete block');
-    }
+    });
   };
 
   const formatDateTime = (dateTimeStr) => {
@@ -447,41 +504,111 @@ const CarList = () => {
               </div>
               
               <form onSubmit={handleCreateBlock} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Start Date & Time *
-                    </label>
-                    <input
-                      type="datetime-local"
-                      name="fromDateTime"
-                      value={blockData.fromDateTime}
-                      onChange={handleBlockChange}
-                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent ${
-                        blockErrors.fromDateTime ? 'border-red-500' : 'border-gray-300'
-                      }`}
-                    />
-                    {blockErrors.fromDateTime && (
-                      <p className="text-red-500 text-sm mt-1">{blockErrors.fromDateTime}</p>
-                    )}
+                {/* Start Date & Time */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-3">
+                    Start Date & Time *
+                  </label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                        Date
+                      </label>
+                      <input
+                        type="date"
+                        name="fromDate"
+                        value={blockData.fromDate}
+                        onChange={handleBlockChange}
+                        min={new Date().toISOString().split('T')[0]}
+                        className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 ${
+                          blockErrors.fromDate ? 'border-red-500' : 'border-gray-200'
+                        }`}
+                      />
+                      {blockErrors.fromDate && (
+                        <p className="text-red-500 text-xs mt-1">{blockErrors.fromDate}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                        Time (Hour)
+                      </label>
+                      <select
+                        name="fromTime"
+                        value={blockData.fromTime}
+                        onChange={handleBlockChange}
+                        className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 ${
+                          blockErrors.fromTime ? 'border-red-500' : 'border-gray-200'
+                        }`}
+                      >
+                        {Array.from({ length: 24 }, (_, i) => {
+                          const hour = i;
+                          const period = hour >= 12 ? 'PM' : 'AM';
+                          const hour12 = hour % 12 || 12;
+                          return (
+                            <option key={hour} value={hour}>
+                              {hour12}:00 {period}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      {blockErrors.fromTime && (
+                        <p className="text-red-500 text-xs mt-1">{blockErrors.fromTime}</p>
+                      )}
+                    </div>
                   </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      End Date & Time *
-                    </label>
-                    <input
-                      type="datetime-local"
-                      name="toDateTime"
-                      value={blockData.toDateTime}
-                      onChange={handleBlockChange}
-                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent ${
-                        blockErrors.toDateTime ? 'border-red-500' : 'border-gray-300'
-                      }`}
-                    />
-                    {blockErrors.toDateTime && (
-                      <p className="text-red-500 text-sm mt-1">{blockErrors.toDateTime}</p>
-                    )}
+                </div>
+                
+                {/* End Date & Time */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-3">
+                    End Date & Time *
+                  </label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                        Date
+                      </label>
+                      <input
+                        type="date"
+                        name="toDate"
+                        value={blockData.toDate}
+                        onChange={handleBlockChange}
+                        min={blockData.fromDate || new Date().toISOString().split('T')[0]}
+                        className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 ${
+                          blockErrors.toDate ? 'border-red-500' : 'border-gray-200'
+                        }`}
+                      />
+                      {blockErrors.toDate && (
+                        <p className="text-red-500 text-xs mt-1">{blockErrors.toDate}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                        Time (Hour)
+                      </label>
+                      <select
+                        name="toTime"
+                        value={blockData.toTime}
+                        onChange={handleBlockChange}
+                        className={`w-full px-4 py-2.5 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white text-gray-900 ${
+                          blockErrors.toTime ? 'border-red-500' : 'border-gray-200'
+                        }`}
+                      >
+                        {Array.from({ length: 24 }, (_, i) => {
+                          const hour = i;
+                          const period = hour >= 12 ? 'PM' : 'AM';
+                          const hour12 = hour % 12 || 12;
+                          return (
+                            <option key={hour} value={hour}>
+                              {hour12}:00 {period}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      {blockErrors.toTime && (
+                        <p className="text-red-500 text-xs mt-1">{blockErrors.toTime}</p>
+                      )}
+                    </div>
                   </div>
                 </div>
                 
@@ -570,6 +697,24 @@ const CarList = () => {
           </Card>
         </div>
       )}
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ ...alert, isOpen: false })}
+        type={alert.type}
+        title={alert.title}
+        message={alert.message}
+      />
+
+      {/* Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+        onConfirm={confirmDialog.onConfirm}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        type={confirmDialog.type}
+      />
     </ManagerLayout>
   );
 };

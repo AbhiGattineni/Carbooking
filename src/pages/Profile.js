@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiUser, FiMail, FiPhone, FiEdit2, FiSave, FiX, FiUpload, FiCamera, FiCheckCircle, FiXCircle, FiShield } from 'react-icons/fi';
-import { Card, Button, Input, Loading } from '../components/common';
+import { Card, Button, Input, Loading, AlertModal } from '../components/common';
 import { getUserById, updateUserProfile } from '../firebase/users';
 import { uploadUserDocument } from '../firebase/storage';
 import Navbar from '../components/Navbar';
@@ -21,6 +21,7 @@ const Profile = () => {
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [uploadingDoc, setUploadingDoc] = useState(null);
+  const [alert, setAlert] = useState({ isOpen: false, type: 'success', title: '', message: '' });
   
   // Document refs
   const licenseFrontRef = useRef(null);
@@ -127,7 +128,12 @@ const Profile = () => {
 
         if (error) {
           console.error('Firestore update error:', error);
-          alert('Failed to update profile. Please try again.');
+          setAlert({
+            isOpen: true,
+            type: 'error',
+            title: 'Update Failed',
+            message: 'Failed to update profile. Please try again.'
+          });
         } else {
           // Refresh user profile
           if (refreshUserProfile) {
@@ -141,7 +147,12 @@ const Profile = () => {
         }
       } catch (error) {
         console.error('Error updating profile:', error);
-        alert('Failed to update profile. Please try again.');
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Update Failed',
+          message: 'Failed to update profile. Please try again.'
+        });
       }
     }
 
@@ -163,16 +174,25 @@ const Profile = () => {
   const handleDocumentUpload = async (documentType, file) => {
     if (!file) {
       console.error('No file provided to handleDocumentUpload');
-      alert('Please select a file');
+      setAlert({
+        isOpen: true,
+        type: 'warning',
+        title: 'No File Selected',
+        message: 'Please select a file to upload.'
+      });
       return;
     }
 
     const userId = user?.id || user?.uid || authUser?.uid;
-    console.log('Uploading document:', { documentType, fileName: file.name, userId, user, authUser });
     
     if (!userId) {
       console.error('No user ID found:', { user, authUser });
-      alert('User not found. Please sign in again.');
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Authentication Error',
+        message: 'User not found. Please sign in again.'
+      });
       return;
     }
     setUploadingDoc(documentType);
@@ -181,7 +201,12 @@ const Profile = () => {
       const result = await uploadUserDocument(file, userId, documentType);
       
       if (result.error) {
-        alert(`Failed to upload ${documentType}: ${result.error}`);
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Upload Failed',
+          message: `Failed to upload ${documentType}: ${result.error}`
+        });
         setUploadingDoc(null);
         return;
       }
@@ -196,7 +221,12 @@ const Profile = () => {
       const { error } = await updateUserProfile(userId, updateData);
       
       if (error) {
-        alert(`Failed to save document: ${error}`);
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Save Failed',
+          message: `Failed to save document: ${error}`
+        });
       } else {
         // Refresh user profile
         if (refreshUserProfile) {
@@ -206,11 +236,21 @@ const Profile = () => {
         if (result.user) {
           setUser(result.user);
         }
-        alert('Document uploaded successfully!');
+        setAlert({
+          isOpen: true,
+          type: 'success',
+          title: 'Upload Successful',
+          message: 'Document uploaded successfully!'
+        });
       }
     } catch (error) {
       console.error('Error uploading document:', error);
-      alert('Failed to upload document. Please try again.');
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Upload Failed',
+        message: 'Failed to upload document. Please try again.'
+      });
     } finally {
       setUploadingDoc(null);
     }
@@ -220,26 +260,33 @@ const Profile = () => {
   const handleFileChange = (documentType, e) => {
     const file = e.target.files?.[0];
     if (!file) {
-      console.log('No file selected');
       return;
     }
     
     // Validate file type
     if (!file.type.startsWith('image/')) {
-      alert('Please upload an image file');
+      setAlert({
+        isOpen: true,
+        type: 'warning',
+        title: 'Invalid File Type',
+        message: 'Please upload an image file (JPG, PNG, etc.)'
+      });
       e.target.value = ''; // Reset input
       return;
     }
     
     // Validate file size (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
-      alert('File size must be less than 5MB');
+      setAlert({
+        isOpen: true,
+        type: 'warning',
+        title: 'File Too Large',
+        message: 'File size must be less than 5MB. Please choose a smaller file.'
+      });
       e.target.value = ''; // Reset input
       return;
     }
     
-    console.log('File selected:', file.name, 'Type:', file.type, 'Size:', file.size);
-    console.log('User object:', { id: user?.id, uid: user?.uid, authUid: authUser?.uid });
     handleDocumentUpload(documentType, file);
   };
 
@@ -688,6 +735,15 @@ const Profile = () => {
           </div>
         </Card>
       </div>
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ ...alert, isOpen: false })}
+        type={alert.type}
+        title={alert.title}
+        message={alert.message}
+      />
     </div>
   );
 };

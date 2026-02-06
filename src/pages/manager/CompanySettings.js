@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiSave, FiUpload, FiAlertCircle, FiToggleLeft, FiToggleRight } from 'react-icons/fi';
 import { ManagerLayout } from '../../components/layout';
-import { Card, Button, Loading } from '../../components/common';
+import { Card, Button, Loading, AlertModal, ConfirmDialog } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { getCompanyById, updateCompany, toggleCompanyStatus } from '../../firebase/companies';
 import { uploadCompanyLogo } from '../../firebase/storage';
@@ -16,6 +16,8 @@ const CompanySettings = () => {
   const [saving, setSaving] = useState(false);
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState(null);
+  const [alert, setAlert] = useState({ isOpen: false, type: 'success', title: '', message: '' });
+  const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, message: '', onConfirm: null, title: '', type: 'warning' });
   
   const [formData, setFormData] = useState({
     // Basic Info
@@ -261,7 +263,12 @@ const CompanySettings = () => {
       }
       
       // Show success message
-      alert('Company settings updated successfully!');
+      setAlert({
+        isOpen: true,
+        type: 'success',
+        title: 'Settings Updated',
+        message: 'Company settings updated successfully!'
+      });
       loadCompany(); // Reload to get latest data
       
     } catch (error) {
@@ -273,27 +280,43 @@ const CompanySettings = () => {
 
   // Handle status toggle
   const handleStatusToggle = async () => {
-    if (!window.confirm(`Are you sure you want to ${formData.status === 'active' ? 'deactivate' : 'activate'} your company?`)) {
-      return;
-    }
-    
-    const newStatus = formData.status === 'active' ? 'inactive' : 'active';
-    setSaving(true);
-    
-    try {
-      const result = await toggleCompanyStatus(managerCompanyId, newStatus);
-      if (result.error) {
-        alert(`Failed to update status: ${result.error}`);
-      } else {
-        setFormData(prev => ({ ...prev, status: newStatus }));
-        alert(`Company ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully!`);
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Change Company Status',
+      message: `Are you sure you want to ${formData.status === 'active' ? 'deactivate' : 'activate'} your company?`,
+      type: 'warning',
+      onConfirm: async () => {
+        try {
+          const newStatus = formData.status === 'active' ? 'inactive' : 'active';
+          const result = await toggleCompanyStatus(managerCompanyId, newStatus);
+          
+          if (result.error) {
+            setAlert({
+              isOpen: true,
+              type: 'error',
+              title: 'Update Failed',
+              message: result.error || 'Failed to update status. Please try again.'
+            });
+          } else {
+            setFormData(prev => ({ ...prev, status: newStatus }));
+            setAlert({
+              isOpen: true,
+              type: 'success',
+              title: 'Status Updated',
+              message: `Company ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully!`
+            });
+          }
+        } catch (error) {
+          console.error('Error updating status:', error);
+          setAlert({
+            isOpen: true,
+            type: 'error',
+            title: 'Update Failed',
+            message: 'Failed to update status. Please try again.'
+          });
+        }
       }
-    } catch (error) {
-      console.error('Error toggling status:', error);
-      alert('Failed to update status. Please try again.');
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   if (loading) {
@@ -728,6 +751,25 @@ const CompanySettings = () => {
           </div>
         </div>
       </form>
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ ...alert, isOpen: false })}
+        type={alert.type}
+        title={alert.title}
+        message={alert.message}
+      />
+
+      {/* Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+        onConfirm={confirmDialog.onConfirm}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        type={confirmDialog.type}
+      />
     </ManagerLayout>
   );
 };

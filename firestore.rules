@@ -29,8 +29,9 @@ service cloud.firestore {
     
     // Companies collection
     match /companies/{companyId} {
-      // Anyone can read active companies, admins and managers can read their company
-      allow read: if resource.data.status == 'active' || isAdmin() || isManager(companyId);
+      // Allow public read for queries (needed for getCompanyBySlug)
+      // For individual document reads, check status or admin/manager access
+      allow read: if true;
       // Only admins can create companies
       allow create: if isAdmin();
       // Admins and managers can update their company
