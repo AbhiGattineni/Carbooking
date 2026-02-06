@@ -304,11 +304,11 @@ export const doDateTimeRangesOverlap = (start1, end1, start2, end2) => {
  * @param {string} excludeBookingId - Booking ID to exclude (for editing)
  * @returns {boolean} - True if available
  */
-export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId = null) => {
-  const bookings = bookingsData.filter(
+export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId = null, bookingsList = null) => {
+  const bookings = (bookingsList || bookingsData).filter(
     booking => 
       booking.carId === carId && 
-      booking.status === 'confirmed' &&
+      (booking.status === 'confirmed' || booking.status === 'pending') &&
       booking.id !== excludeBookingId
   );
   
@@ -326,9 +326,13 @@ export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId
  * Get all bookings for a specific car on a specific date
  * @param {string} carId - Car ID
  * @param {string} date - Date in YYYY-MM-DD format
+ * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
  * @returns {Array} - Array of bookings
  */
-export const getBookingsForDate = (carId, date) => {
+export const getBookingsForDate = (carId, date, bookingsList = null) => {
+  // Use provided bookings list or fall back to bookingsData
+  const bookings = bookingsList || bookingsData;
+  
   // Work entirely in IST timezone
   // Convert target date to IST timestamp for comparison
   const targetDateIST = `${date}T00:00:00+05:30`;
@@ -339,8 +343,8 @@ export const getBookingsForDate = (carId, date) => {
   const targetTime = new Date(targetDateIST).getTime();
   const nextDayTime = new Date(nextDayIST).getTime();
   
-  return bookingsData.filter(booking => {
-    if (booking.carId !== carId || booking.status !== 'confirmed') {
+  return bookings.filter(booking => {
+    if (booking.carId !== carId || (booking.status !== 'confirmed' && booking.status !== 'pending')) {
       return false;
     }
     
@@ -356,10 +360,11 @@ export const getBookingsForDate = (carId, date) => {
  * Get blocked hours for a specific date
  * @param {string} carId - Car ID
  * @param {string} date - Date in YYYY-MM-DD format
+ * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
  * @returns {Array} - Array of blocked hour ranges [{from: hour, to: hour}]
  */
-export const getBlockedHoursForDate = (carId, date) => {
-  const bookings = getBookingsForDate(carId, date);
+export const getBlockedHoursForDate = (carId, date, bookingsList = null) => {
+  const bookings = getBookingsForDate(carId, date, bookingsList);
   const blockedRanges = [];
   
   // Work entirely in IST - create IST timestamp strings for comparison
@@ -375,14 +380,28 @@ export const getBlockedHoursForDate = (carId, date) => {
     const bookingStartTime = new Date(booking.fromDateTime).getTime();
     const bookingEndTime = new Date(booking.toDateTime).getTime();
     
-    // Get hours in IST timezone by parsing the ISO string directly
-    // Extract hour from "YYYY-MM-DDTHH:MM:SS+05:30" format
-    const startHourIST = parseInt(booking.fromDateTime.split('T')[1].split(':')[0]);
-    const endHourIST = parseInt(booking.toDateTime.split('T')[1].split(':')[0]);
+    // Helper function to get IST date and hour from a datetime string
+    const getISTDateAndHour = (dateTimeStr) => {
+      const date = new Date(dateTimeStr);
+      // Use toLocaleString with IST timezone to get correct date and hour
+      const dateStr = date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
+      const timeStr = date.toLocaleTimeString('en-US', { 
+        timeZone: 'Asia/Kolkata',
+        hour12: false,
+        hour: '2-digit',
+        minute: '2-digit'
+      }); // HH:MM
+      const hour = parseInt(timeStr.split(':')[0]);
+      return { date: dateStr, hour };
+    };
     
-    // Also get the date parts to check if booking spans across target date
-    const bookingStartDate = booking.fromDateTime.split('T')[0];
-    const bookingEndDate = booking.toDateTime.split('T')[0];
+    const startIST = getISTDateAndHour(booking.fromDateTime);
+    const endIST = getISTDateAndHour(booking.toDateTime);
+    
+    const bookingStartDate = startIST.date;
+    const bookingEndDate = endIST.date;
+    const startHourIST = startIST.hour;
+    const endHourIST = endIST.hour;
     
     // Calculate which hours of the target date are blocked
     let startHour, endHour;
@@ -403,6 +422,8 @@ export const getBlockedHoursForDate = (carId, date) => {
       endHour = 24;
     } else if (bookingEndDate === date) {
       // Booking ends on target date
+      // For end hour, we need to include the hour it ends at (exclusive range)
+      // If booking ends at 10 PM (22:00), hours 0-22 are blocked
       endHour = endHourIST;
     } else {
       // Booking ended before target date, skip
@@ -423,10 +444,11 @@ export const getBlockedHoursForDate = (carId, date) => {
  * Check if a specific date has any availability
  * @param {string} carId - Car ID
  * @param {string} date - Date in YYYY-MM-DD format
+ * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
  * @returns {boolean} - True if date has any availability
  */
-export const hasAvailabilityOnDate = (carId, date) => {
-  const blockedRanges = getBlockedHoursForDate(carId, date);
+export const hasAvailabilityOnDate = (carId, date, bookingsList = null) => {
+  const blockedRanges = getBlockedHoursForDate(carId, date, bookingsList);
   
   // If no bookings, date is available
   if (blockedRanges.length === 0) {
@@ -467,10 +489,11 @@ export const hasAvailabilityOnDate = (carId, date) => {
  * Get availability status for a date
  * @param {string} carId - Car ID
  * @param {string} date - Date in YYYY-MM-DD format
+ * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
  * @returns {string} - 'available', 'partial', or 'unavailable'
  */
-export const getDateAvailabilityStatus = (carId, date) => {
-  const blockedRanges = getBlockedHoursForDate(carId, date);
+export const getDateAvailabilityStatus = (carId, date, bookingsList = null) => {
+  const blockedRanges = getBlockedHoursForDate(carId, date, bookingsList);
   
   if (blockedRanges.length === 0) {
     return 'available';

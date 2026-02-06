@@ -136,9 +136,9 @@ const Login = () => {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
       <Navbar />
       <div className="flex items-center justify-center px-4 py-6 sm:py-12 min-h-[calc(100vh-64px)]">
-        <div className="w-full max-w-md">
-          {/* Logo/Header */}
-          <div className="text-center mb-6 sm:mb-8">
+      <div className="w-full max-w-md">
+        {/* Logo/Header */}
+        <div className="text-center mb-6 sm:mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 bg-gradient-primary rounded-2xl mb-3 sm:mb-4 shadow-soft">
             <svg className="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />

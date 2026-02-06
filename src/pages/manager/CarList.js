@@ -2,20 +2,32 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   FiPlus, FiEdit2, FiTrash2, FiSearch,
-  FiToggleLeft, FiToggleRight, FiMoreVertical, FiTruck
+  FiToggleLeft, FiToggleRight, FiMoreVertical, FiTruck,
+  FiX, FiLock
 } from 'react-icons/fi';
 import { ManagerLayout } from '../../components/layout';
 import { Card, Button, Loading } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { getCarsByCompany, toggleCarStatus, deleteCar } from '../../firebase/cars';
+import { getCarsByCompany, toggleCarStatus, deleteCar, createCarBlock, getCarBlocks, deleteCarBlock } from '../../firebase/cars';
 
 const CarList = () => {
-  const { managerCompanyId, isAdmin } = useAuth();
+  const { managerCompanyId, isAdmin, user } = useAuth();
   const [cars, setCars] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [activeDropdown, setActiveDropdown] = useState(null);
+  const [showBlockModal, setShowBlockModal] = useState(false);
+  const [selectedCar, setSelectedCar] = useState(null);
+  const [blockData, setBlockData] = useState({
+    fromDateTime: '',
+    toDateTime: '',
+    reason: 'Offline booking',
+    type: 'offline_booking'
+  });
+  const [blockErrors, setBlockErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [carBlocks, setCarBlocks] = useState({});
 
   useEffect(() => {
     if (managerCompanyId || isAdmin) {
@@ -60,6 +72,110 @@ const CarList = () => {
       setCars(cars.filter(c => c.id !== car.id));
     }
     setActiveDropdown(null);
+  };
+
+  const handleOpenBlockModal = async (car) => {
+    setSelectedCar(car);
+    setShowBlockModal(true);
+    setBlockData({
+      fromDateTime: '',
+      toDateTime: '',
+      reason: 'Offline booking',
+      type: 'offline_booking'
+    });
+    setBlockErrors({});
+    
+    // Load existing blocks for this car
+    const blocksResult = await getCarBlocks(car.id);
+    setCarBlocks(prev => ({ ...prev, [car.id]: blocksResult.blocks || [] }));
+  };
+
+  const handleBlockChange = (e) => {
+    const { name, value } = e.target;
+    setBlockData(prev => ({ ...prev, [name]: value }));
+    if (blockErrors[name]) {
+      setBlockErrors(prev => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const validateBlock = () => {
+    const errors = {};
+    
+    if (!blockData.fromDateTime) errors.fromDateTime = 'Start date/time is required';
+    if (!blockData.toDateTime) errors.toDateTime = 'End date/time is required';
+    
+    if (blockData.fromDateTime && blockData.toDateTime) {
+      const from = new Date(blockData.fromDateTime);
+      const to = new Date(blockData.toDateTime);
+      if (to <= from) {
+        errors.toDateTime = 'End date/time must be after start date/time';
+      }
+    }
+    
+    setBlockErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleCreateBlock = async (e) => {
+    e.preventDefault();
+    
+    if (!validateBlock()) return;
+    
+    setSubmitting(true);
+    
+    try {
+      const result = await createCarBlock(selectedCar.id, managerCompanyId, {
+        ...blockData,
+        createdBy: user?.uid || 'manager'
+      });
+      
+      if (result.error) {
+        alert(`Failed to create block: ${result.error}`);
+      } else {
+        alert('Car blocked successfully!');
+        setShowBlockModal(false);
+        // Reload blocks
+        const blocksResult = await getCarBlocks(selectedCar.id);
+        setCarBlocks(prev => ({ ...prev, [selectedCar.id]: blocksResult.blocks || [] }));
+      }
+    } catch (error) {
+      console.error('Error creating block:', error);
+      alert('Failed to create block');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteBlock = async (blockId, carId) => {
+    if (!window.confirm('Are you sure you want to remove this block?')) {
+      return;
+    }
+    
+    try {
+      const result = await deleteCarBlock(blockId);
+      if (result.error) {
+        alert(`Failed to delete block: ${result.error}`);
+      } else {
+        // Reload blocks
+        const blocksResult = await getCarBlocks(carId);
+        setCarBlocks(prev => ({ ...prev, [carId]: blocksResult.blocks || [] }));
+      }
+    } catch (error) {
+      console.error('Error deleting block:', error);
+      alert('Failed to delete block');
+    }
+  };
+
+  const formatDateTime = (dateTimeStr) => {
+    if (!dateTimeStr) return 'N/A';
+    const date = new Date(dateTimeStr);
+    return date.toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
   };
 
   // Filter cars
@@ -179,7 +295,7 @@ const CarList = () => {
                           className="fixed inset-0 z-10" 
                           onClick={() => setActiveDropdown(null)}
                         />
-                        <div className="absolute right-0 mt-1 w-40 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-20">
+                        <div className="absolute right-0 mt-1 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-20">
                           <Link
                             to={`/manager/cars/${car.id}`}
                             className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
@@ -187,6 +303,13 @@ const CarList = () => {
                             <FiEdit2 size={14} />
                             Edit
                           </Link>
+                          <button
+                            onClick={() => handleOpenBlockModal(car)}
+                            className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 w-full"
+                          >
+                            <FiLock size={14} />
+                            Block Car
+                          </button>
                           <button
                             onClick={() => handleToggleStatus(car)}
                             className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 w-full"
@@ -264,6 +387,153 @@ const CarList = () => {
             </Link>
           )}
         </Card>
+      )}
+
+      {/* Block Car Modal */}
+      {showBlockModal && selectedCar && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <Card className="max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-xl font-semibold text-gray-900">Block Car</h3>
+                  <p className="text-sm text-gray-500 mt-1">{selectedCar.name}</p>
+                </div>
+                <button
+                  onClick={() => {
+                    setShowBlockModal(false);
+                    setSelectedCar(null);
+                    setBlockErrors({});
+                  }}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <FiX size={24} />
+                </button>
+              </div>
+              
+              <form onSubmit={handleCreateBlock} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Start Date & Time *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      name="fromDateTime"
+                      value={blockData.fromDateTime}
+                      onChange={handleBlockChange}
+                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent ${
+                        blockErrors.fromDateTime ? 'border-red-500' : 'border-gray-300'
+                      }`}
+                    />
+                    {blockErrors.fromDateTime && (
+                      <p className="text-red-500 text-sm mt-1">{blockErrors.fromDateTime}</p>
+                    )}
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      End Date & Time *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      name="toDateTime"
+                      value={blockData.toDateTime}
+                      onChange={handleBlockChange}
+                      className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent ${
+                        blockErrors.toDateTime ? 'border-red-500' : 'border-gray-300'
+                      }`}
+                    />
+                    {blockErrors.toDateTime && (
+                      <p className="text-red-500 text-sm mt-1">{blockErrors.toDateTime}</p>
+                    )}
+                  </div>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Reason
+                  </label>
+                  <input
+                    type="text"
+                    name="reason"
+                    value={blockData.reason}
+                    onChange={handleBlockChange}
+                    placeholder="e.g., Offline booking, Maintenance"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Block Type
+                  </label>
+                  <select
+                    name="type"
+                    value={blockData.type}
+                    onChange={handleBlockChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  >
+                    <option value="offline_booking">Offline Booking</option>
+                    <option value="maintenance">Maintenance</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                
+                {/* Existing Blocks */}
+                {carBlocks[selectedCar.id] && carBlocks[selectedCar.id].length > 0 && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Existing Blocks
+                    </label>
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {carBlocks[selectedCar.id].map((block) => (
+                        <div key={block.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-900">{block.reason}</p>
+                            <p className="text-xs text-gray-500">
+                              {formatDateTime(block.fromDateTime)} - {formatDateTime(block.toDateTime)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBlock(block.id, selectedCar.id)}
+                            className="p-1 text-red-600 hover:bg-red-50 rounded"
+                            title="Remove block"
+                          >
+                            <FiX size={16} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                <div className="flex justify-end gap-3 pt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setShowBlockModal(false);
+                      setSelectedCar(null);
+                      setBlockErrors({});
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={submitting}
+                    className="flex items-center gap-2"
+                  >
+                    {submitting ? <Loading size="sm" /> : <FiLock size={18} />}
+                    Block Car
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </Card>
+        </div>
       )}
     </ManagerLayout>
   );

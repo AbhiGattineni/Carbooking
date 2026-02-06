@@ -64,5 +64,21 @@ service cloud.firestore {
       // Only admins can delete bookings
       allow delete: if isAdmin();
     }
+    
+    // Car Blocks collection
+    match /carBlocks/{blockId} {
+      // Admins and managers can read blocks
+      allow read: if isAdmin() || 
+        (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
+      // Admins and managers can create blocks
+      allow create: if isAdmin() || 
+        (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
+      // Admins and managers can update/delete blocks
+      allow update, delete: if isAdmin() || 
+        (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
+    }
   }
 }

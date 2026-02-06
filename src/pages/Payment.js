@@ -3,11 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { FiCreditCard, FiCalendar, FiClock, FiShield } from 'react-icons/fi';
 import { Card, Button, Loading } from '../components/common';
 import Navbar from '../components/Navbar';
-import { formatDateTime, addBooking } from '../data/carsData';
+import { formatDateTime } from '../data/carsData';
+import { useAuth } from '../context/AuthContext';
+import { createBooking } from '../firebase/bookings';
 
 const Payment = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, userProfile } = useAuth();
   const [bookingData, setBookingData] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('phonepe');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -21,44 +24,71 @@ const Payment = () => {
   }, [location, navigate]);
 
   const handlePayment = async () => {
+    if (!user) {
+      navigate('/login', { state: { from: '/payment' } });
+      return;
+    }
+
     setIsProcessing(true);
     
-    // Get user info
-    const userData = localStorage.getItem('user');
-    const user = userData ? JSON.parse(userData) : null;
-    
-    // Simulate payment processing
-    setTimeout(() => {
-      // Save the booking
-      const bookingId = addBooking({
+    try {
+      // Simulate payment processing delay
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Prepare booking data for Firebase
+      const bookingDataToSave = {
+        companyId: car.companyId, // Get companyId from car
         carId: car.id,
-        userId: user?.uid || user?.email || 'guest',
-        fromDateTime,
-        toDateTime,
-        duration,
-        durationHours,
-        costBreakdown,
-        subtotal: totalAmount,
-        gst,
-        serviceCharge,
+        userId: user.uid,
+        fromDateTime: fromDateTime,
+        toDateTime: toDateTime,
+        duration: duration,
+        durationHours: durationHours,
+        costBreakdown: costBreakdown,
+        subtotal: subtotal,
+        serviceChargePercent: 5, // Default or from company settings
+        serviceCharge: serviceCharge,
+        gstPercent: 18, // Default or from company settings
+        gst: gst,
         totalAmount: finalTotal,
+        status: 'confirmed',
+        paymentStatus: 'paid',
         carDetails: {
           name: car.name,
           brand: car.brand,
           model: car.model,
-          image: car.image
+          image: car.images?.[0] || car.image || ''
+        },
+        customerDetails: {
+          name: userProfile?.displayName || user.displayName || user.email?.split('@')[0] || 'Customer',
+          email: user.email || '',
+          phone: userProfile?.phone || ''
         }
-      });
+      };
+      
+      // Create booking in Firebase
+      const result = await createBooking(bookingDataToSave);
+      
+      if (result.error) {
+        alert(`Failed to create booking: ${result.error}`);
+        setIsProcessing(false);
+        return;
+      }
       
       // Navigate to success page with booking ID
       navigate('/success', { 
         state: { 
           ...bookingData, 
-          bookingId,
+          bookingId: result.id || result.bookingNumber,
+          bookingNumber: result.bookingNumber,
           finalTotal 
         } 
       });
-    }, 2000);
+    } catch (error) {
+      console.error('Error creating booking:', error);
+      alert('Failed to create booking. Please try again.');
+      setIsProcessing(false);
+    }
   };
 
   if (!bookingData) {
@@ -91,7 +121,7 @@ const Payment = () => {
               
               <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-4 sm:mb-6">
                 <img
-                  src={car.image}
+                  src={car.images?.[0] || car.image || ''}
                   alt={car.name}
                   className="w-full sm:w-32 h-32 sm:h-24 object-cover rounded-xl"
                 />

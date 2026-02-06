@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { FiTruck, FiPlus, FiSearch, FiFilter, FiEdit2, FiEye } from 'react-icons/fi';
+import { FiTruck, FiPlus, FiSearch, FiFilter, FiEdit2, FiEye, FiTrash2 } from 'react-icons/fi';
 import { AdminLayout } from '../../components/layout';
-import { Card, Button, Loading } from '../../components/common';
-import { getAllCars } from '../../firebase/cars';
+import { Card, Button, Loading, Modal } from '../../components/common';
+import { getAllCars, deleteCar } from '../../firebase/cars';
 import { getAllCompanies } from '../../firebase/companies';
 
 const AdminCarList = () => {
@@ -13,6 +13,8 @@ const AdminCarList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCompany, setSelectedCompany] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
+  const [carToDelete, setCarToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -43,6 +45,39 @@ const AdminCarList = () => {
   const getCompanyName = (companyId) => {
     const company = companies.find(c => c.id === companyId);
     return company?.name || 'Unknown';
+  };
+
+  // Handle delete confirmation
+  const handleDeleteClick = (car) => {
+    setCarToDelete(car);
+  };
+
+  // Handle delete confirmation cancel
+  const handleDeleteCancel = () => {
+    setCarToDelete(null);
+  };
+
+  // Handle delete confirmation
+  const handleDeleteConfirm = async () => {
+    if (!carToDelete) return;
+    
+    setDeleting(true);
+    try {
+      const result = await deleteCar(carToDelete.id);
+      
+      if (result.error) {
+        alert(`Error deleting car: ${result.error}`);
+      } else {
+        // Remove car from local state
+        setCars(prevCars => prevCars.filter(car => car.id !== carToDelete.id));
+        setCarToDelete(null);
+      }
+    } catch (error) {
+      console.error('Error deleting car:', error);
+      alert(`Error deleting car: ${error.message}`);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   // Filter cars
@@ -226,12 +261,54 @@ const AdminCarList = () => {
                       Edit
                     </Button>
                   </Link>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="flex items-center gap-1 text-red-600 hover:text-red-700 hover:border-red-300"
+                    onClick={() => handleDeleteClick(car)}
+                  >
+                    <FiTrash2 size={14} />
+                    Delete
+                  </Button>
                 </div>
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={!!carToDelete}
+        onClose={handleDeleteCancel}
+        title="Delete Car"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-gray-700">
+            Are you sure you want to delete <strong>{carToDelete?.name}</strong>?
+          </p>
+          <p className="text-sm text-gray-500">
+            This action cannot be undone. The car will be permanently removed from the database.
+          </p>
+          <div className="flex justify-end gap-3 pt-4">
+            <Button
+              variant="outline"
+              onClick={handleDeleteCancel}
+              disabled={deleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleDeleteConfirm}
+              disabled={deleting}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {deleting ? <Loading size="sm" /> : 'Delete Car'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
       </div>
     </AdminLayout>
   );

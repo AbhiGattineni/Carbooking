@@ -175,11 +175,7 @@ export const toggleCarStatus = async (carId, status) => {
 export const deleteCar = async (carId) => {
   try {
     const docRef = doc(db, COLLECTION_NAME, carId);
-    await updateDoc(docRef, {
-      status: 'deleted',
-      deletedAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
+    await deleteDoc(docRef);
     return { error: null };
   } catch (error) {
     console.error('Error deleting car:', error);
@@ -245,5 +241,112 @@ export const getAllCarStats = async () => {
   } catch (error) {
     console.error('Error getting all car stats:', error);
     return { stats: null, error: error.message };
+  }
+};
+
+// ==================== CAR BLOCKING FUNCTIONS ====================
+
+// Create a car block (for offline bookings/maintenance)
+export const createCarBlock = async (carId, companyId, data) => {
+  try {
+    const blocksCollection = collection(db, 'carBlocks');
+    
+    const blockData = {
+      carId,
+      companyId,
+      fromDateTime: data.fromDateTime,
+      toDateTime: data.toDateTime,
+      reason: data.reason || 'Offline booking',
+      type: data.type || 'offline_booking', // 'offline_booking', 'maintenance', 'other'
+      createdBy: data.createdBy || 'manager',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    };
+    
+    const docRef = await addDoc(blocksCollection, blockData);
+    return { id: docRef.id, error: null };
+  } catch (error) {
+    console.error('Error creating car block:', error);
+    return { id: null, error: error.message };
+  }
+};
+
+// Get car blocks
+export const getCarBlocks = async (carId, dateRange = {}) => {
+  try {
+    let constraints = [where('carId', '==', carId)];
+    
+    const q = query(collection(db, 'carBlocks'), ...constraints);
+    const querySnapshot = await getDocs(q);
+    
+    let blocks = [];
+    querySnapshot.forEach((doc) => {
+      blocks.push({ id: doc.id, ...doc.data() });
+    });
+    
+    // Filter by date range if provided
+    if (dateRange.from && dateRange.to) {
+      blocks = blocks.filter(block => {
+        const blockFrom = new Date(block.fromDateTime);
+        const blockTo = new Date(block.toDateTime);
+        const rangeFrom = new Date(dateRange.from);
+        const rangeTo = new Date(dateRange.to);
+        
+        // Check for overlap
+        return blockFrom < rangeTo && blockTo > rangeFrom;
+      });
+    }
+    
+    // Sort by fromDateTime
+    blocks.sort((a, b) => {
+      const dateA = a.fromDateTime ? new Date(a.fromDateTime).getTime() : 0;
+      const dateB = b.fromDateTime ? new Date(b.fromDateTime).getTime() : 0;
+      return dateA - dateB;
+    });
+    
+    return { blocks, error: null };
+  } catch (error) {
+    console.error('Error getting car blocks:', error);
+    return { blocks: [], error: error.message };
+  }
+};
+
+// Get all blocks for a company
+export const getCompanyCarBlocks = async (companyId) => {
+  try {
+    const q = query(
+      collection(db, 'carBlocks'),
+      where('companyId', '==', companyId)
+    );
+    const querySnapshot = await getDocs(q);
+    
+    let blocks = [];
+    querySnapshot.forEach((doc) => {
+      blocks.push({ id: doc.id, ...doc.data() });
+    });
+    
+    // Sort by fromDateTime
+    blocks.sort((a, b) => {
+      const dateA = a.fromDateTime ? new Date(a.fromDateTime).getTime() : 0;
+      const dateB = b.fromDateTime ? new Date(b.fromDateTime).getTime() : 0;
+      return dateA - dateB;
+    });
+    
+    return { blocks, error: null };
+  } catch (error) {
+    console.error('Error getting company car blocks:', error);
+    return { blocks: [], error: error.message };
+  }
+};
+
+// Delete car block
+export const deleteCarBlock = async (blockId) => {
+  try {
+    const docRef = doc(db, 'carBlocks', blockId);
+    await deleteDoc(docRef);
+    return { error: null };
+  } catch (error) {
+    console.error('Error deleting car block:', error);
+    return { error: error.message };
   }
 };

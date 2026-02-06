@@ -1,6 +1,6 @@
 # CarBooking Platform - Multi-Tenant SaaS Implementation Plan
 
-> **Version**: 1.0.0  
+> **Version**: 1.1.0  
 > **Last Updated**: February 2026  
 > **Purpose**: Complete reference for implementing multi-tenant car rental platform  
 > **Audience**: Developers, AI/LLM assistants, Project stakeholders
@@ -347,7 +347,34 @@ firestore/
 - `companyId` + `fuelType` (composite) - for filtering
 - `companyId` + `transmission` (composite) - for filtering
 
-### 4.5 Collection: `bookings`
+### 4.5 Collection: `carBlocks`
+
+```javascript
+{
+  // Document ID: Auto-generated
+  
+  // References
+  carId: "car-doc-id",                  // Required
+  companyId: "company-doc-id",          // Required
+  
+  // Block Details
+  fromDateTime: "2026-02-12T10:00:00+05:30",  // IST with offset
+  toDateTime: "2026-02-13T10:00:00+05:30",    // IST with offset
+  reason: "Offline booking",            // Optional
+  type: "offline_booking",              // "offline_booking" | "maintenance" | "other"
+  
+  // Metadata
+  createdBy: "manager-user-id",         // User who created the block
+  createdAt: Timestamp,
+  updatedAt: Timestamp
+}
+```
+
+**Indexes Required:**
+- `carId` + `fromDateTime` (composite) - for checking availability
+- `companyId` + `fromDateTime` (composite) - for listing all blocks for a company
+
+### 4.6 Collection: `bookings`
 
 ```javascript
 {
@@ -397,10 +424,17 @@ firestore/
   status: "confirmed",                  // "pending" | "confirmed" | "cancelled" | "completed"
   paymentStatus: "paid",                // "pending" | "paid" | "refunded"
   
+  // Booking Type
+  bookingType: "online",                // "online" | "offline" (for offline bookings created by manager)
+  
   // Cancellation (if applicable)
   cancelledAt: null,
   cancelledBy: null,                    // "user" | "manager" | "admin"
   cancellationReason: null,
+  
+  // Offline Booking Fields (if bookingType === "offline")
+  notes: null,                          // Additional notes for offline bookings
+  createdBy: null,                      // "manager" if created by manager
   
   // Metadata
   createdAt: Timestamp,
@@ -413,7 +447,7 @@ firestore/
 - `carId` + `status` + `fromDateTime` (composite) - for availability checking
 - `userId` + `createdAt` (composite) - for user's booking history
 
-### 4.6 Collection: `platformSettings`
+### 4.7 Collection: `platformSettings`
 
 ```javascript
 // Document ID: "config"
@@ -509,6 +543,7 @@ const PERMISSIONS = {
     // Own Company Only
     editOwnCompany: true,
     viewOwnCompanyStats: true,
+    toggleCompanyStatus: true,          // Can activate/deactivate company
     
     // Cars (own company)
     viewOwnCars: true,
@@ -516,15 +551,19 @@ const PERMISSIONS = {
     editOwnCar: true,
     deleteCar: true,
     toggleCarStatus: true,
+    blockCar: true,                     // Block cars for dates/times
     
     // Bookings (own company)
     viewOwnBookings: true,
+    createOfflineBooking: true,         // Create bookings for walk-ins
     editOwnBooking: true,
     cancelOwnBooking: true,
+    updateBookingStatus: true,          // Confirm, complete bookings
     
     // Cannot do
     assignManager: false,
-    manageCompanies: false
+    manageCompanies: false,
+    editCompanySlug: false              // Slug is admin-only
   },
   
   user: {
@@ -758,15 +797,23 @@ src/pages/admin/
 
 ```
 src/pages/manager/
-├── ManagerDashboard.js         # Company overview, stats
-├── CompanySettings.js          # Edit own company details
-├── CarList.js                  # Company's cars
-├── CarAdd.js                   # Add new car
-├── CarEdit.js                  # Edit car
-├── BookingList.js              # Company's bookings
-├── BookingEdit.js              # Edit booking
-└── Reports.js                  # Company reports (future)
+├── ManagerDashboard.js         # Company overview, stats, quick actions
+├── CompanySettings.js          # Edit own company details, toggle status
+├── CarList.js                  # Company's cars with blocking functionality
+├── CarAdd.js                   # Add new car (also used for editing)
+├── BookingList.js              # Company's bookings, create offline bookings
+└── index.js                    # Exports all manager pages
 ```
+
+**Manager Features:**
+- View/edit company details (except slug - admin-only)
+- Toggle company active/inactive status
+- Manage all cars in their company (add, edit, delete, toggle status)
+- Block cars for specific dates/times (for offline bookings/maintenance)
+- View all company bookings
+- Create offline bookings (for walk-ins/phone bookings)
+- Update booking status (confirm, complete, cancel)
+- Search and filter bookings
 
 ### 8.4 Route Structure
 
@@ -798,11 +845,10 @@ src/pages/manager/
   {/* Manager Routes */}
   <Route path="/manager" element={<ManagerRoute><ManagerDashboard /></ManagerRoute>} />
   <Route path="/manager/settings" element={<ManagerRoute><CompanySettings /></ManagerRoute>} />
-  <Route path="/manager/cars" element={<ManagerRoute><CarList /></ManagerRoute>} />
+  <Route path="/manager/cars" element={<ManagerRoute><ManagerCarList /></ManagerRoute>} />
   <Route path="/manager/cars/new" element={<ManagerRoute><CarAdd /></ManagerRoute>} />
-  <Route path="/manager/cars/:id" element={<ManagerRoute><CarEdit /></ManagerRoute>} />
-  <Route path="/manager/bookings" element={<ManagerRoute><BookingList /></ManagerRoute>} />
-  <Route path="/manager/bookings/:id" element={<ManagerRoute><BookingEdit /></ManagerRoute>} />
+  <Route path="/manager/cars/:id" element={<ManagerRoute><CarAdd /></ManagerRoute>} />
+  <Route path="/manager/bookings" element={<ManagerRoute><ManagerBookingList /></ManagerRoute>} />
   
   {/* 404 */}
   <Route path="*" element={<NotFound />} />
@@ -854,17 +900,20 @@ src/pages/manager/
 - [ ] Car status management
 - [ ] Car deletion (soft delete)
 
-### Phase 4: Manager Dashboard (Week 4)
+### Phase 4: Manager Dashboard (Week 4) ✅ COMPLETED
 **Goal**: Complete manager functionality
 
-- [ ] Manager Dashboard with company stats
-- [ ] Company settings page (edit own company)
-- [ ] Car management (own company only)
-- [ ] Booking management
-  - [ ] View all bookings
-  - [ ] Edit booking details
-  - [ ] Cancel booking
-  - [ ] Booking filters and search
+- [x] Manager Dashboard with company stats
+- [x] Company settings page (edit own company, toggle status)
+- [x] Car management (own company only)
+  - [x] Add, edit, delete cars
+  - [x] Toggle car status (active/inactive/maintenance)
+  - [x] Car blocking functionality (block dates/times)
+- [x] Booking management
+  - [x] View all company bookings
+  - [x] Create offline bookings (for walk-ins/phone bookings)
+  - [x] Update booking status (confirm, complete, cancel)
+  - [x] Booking filters and search
 
 ### Phase 5: Multi-Tenant Customer Experience (Week 5)
 **Goal**: Update customer-facing pages for multi-tenancy
@@ -955,6 +1004,9 @@ export const uploadCarImages = async (companyId, carId, files) => { }
 // Get bookings by company
 export const getBookingsByCompany = async (companyId, filters = {}) => { }
 
+// Get all bookings (admin)
+export const getAllBookings = async (filters = {}) => { }
+
 // Get bookings by user
 export const getBookingsByUser = async (userId) => { }
 
@@ -963,6 +1015,7 @@ export const getBookingsByCar = async (carId, dateRange) => { }
 
 // Create booking
 export const createBooking = async (data) => { }
+// Note: data must include companyId, carId, userId, fromDateTime, toDateTime, totalAmount
 
 // Update booking
 export const updateBooking = async (bookingId, data) => { }
@@ -972,9 +1025,34 @@ export const cancelBooking = async (bookingId, reason, cancelledBy) => { }
 
 // Check car availability
 export const checkCarAvailability = async (carId, fromDateTime, toDateTime) => { }
+
+// Get booking stats by company
+export const getBookingStats = async (companyId) => { }
+
+// Get all booking stats (admin)
+export const getAllBookingStats = async () => { }
 ```
 
-### 10.4 User/Manager Functions
+### 10.4 Car Blocking Functions
+
+```javascript
+// firebase/cars.js
+
+// Create a car block (for offline bookings/maintenance)
+export const createCarBlock = async (carId, companyId, data) => { }
+// data: { fromDateTime, toDateTime, reason, type, createdBy }
+
+// Get car blocks
+export const getCarBlocks = async (carId, dateRange = {}) => { }
+
+// Get all blocks for a company
+export const getCompanyCarBlocks = async (companyId) => { }
+
+// Delete car block
+export const deleteCarBlock = async (blockId) => { }
+```
+
+### 10.5 User/Manager Functions
 
 ```javascript
 // firebase/users.js
@@ -1107,6 +1185,19 @@ service cloud.firestore {
       allow update: if isAdmin() || isManager(resource.data.companyId);
       allow delete: if false;  // Never delete bookings
     }
+    
+    // Car Blocks
+    match /carBlocks/{blockId} {
+      allow read: if isAdmin() || 
+                    (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
+      allow create: if isAdmin() || 
+                      (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
+      allow update, delete: if isAdmin() || 
+                              (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager');
+    }
   }
 }
 ```
@@ -1178,11 +1269,21 @@ service firebase.storage {
 - [ ] Hidden fields not shown to users
 
 **Booking:**
-- [ ] Create booking
+- [ ] Create booking (saves to Firestore with companyId)
 - [ ] Edit booking (manager)
 - [ ] Cancel booking
-- [ ] Availability checking works
+- [ ] Create offline booking (manager)
+- [ ] Availability checking works (includes blocks)
 - [ ] Pricing calculation correct
+- [ ] Bookings appear in manager dashboard
+- [ ] Bookings appear in admin dashboard
+- [ ] Bookings appear in user booking history
+
+**Car Blocking:**
+- [ ] Manager can block car for dates/times
+- [ ] Blocks prevent bookings during blocked period
+- [ ] Manager can view existing blocks
+- [ ] Manager can delete blocks
 
 ---
 
@@ -1348,6 +1449,7 @@ CNAME   www                 carbooking.com      Auto
 |---------|------|--------|---------|
 | 1.0.0 | Feb 2026 | AI Assistant | Initial document |
 | 1.0.1 | Feb 2026 | AI Assistant | Added link to TESTING_WORKFLOWS.md |
+| 1.1.0 | Feb 2026 | AI Assistant | Added manager dashboard implementation details, car blocking features, updated booking functions, Phase 4 marked as completed |
 
 ---
 

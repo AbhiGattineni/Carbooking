@@ -1,55 +1,46 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { FiCalendar, FiClock, FiMapPin, FiDollarSign, FiCheckCircle, FiXCircle, FiClock as FiClockIcon } from 'react-icons/fi';
-import { bookingsData, carsData, formatDateTime, formatDuration } from '../data/carsData';
+import { formatDateTime, formatDuration } from '../data/carsData';
 import { Card, Loading } from '../components/common';
 import Navbar from '../components/Navbar';
+import { useAuth } from '../context/AuthContext';
+import { getBookingsByUser } from '../firebase/bookings';
 
 const BookingHistory = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get user from localStorage
-    const userData = localStorage.getItem('user');
-    if (userData) {
-      const parsedUser = JSON.parse(userData);
-      setUser(parsedUser);
+    const loadBookings = async () => {
+      if (!user) {
+        setLoading(false);
+        return;
+      }
       
-      // For now, we'll use a simple userId matching
-      // In a real app, this would come from Firebase Auth
-      const userId = parsedUser.uid || parsedUser.email || 'user1';
-      
-      // Filter bookings for this user
-      // In production, this would come from Firestore
-      const userBookings = bookingsData
-        .filter(booking => {
-          // Match by userId or email
-          return booking.userId === userId || 
-                 booking.userId === parsedUser.email ||
-                 booking.userId === 'user1'; // Fallback for demo
-        })
-        .map(booking => {
-          // Use carDetails if available (new structure), otherwise fetch from carsData (old structure)
-          const car = booking.carDetails || carsData.find(c => c.id === booking.carId);
-          return {
+      setLoading(true);
+      try {
+        const result = await getBookingsByUser(user.uid);
+        if (result.bookings) {
+          // Map bookings to include car info
+          const bookingsWithCar = result.bookings.map(booking => ({
             ...booking,
-            car: car || null
-          };
-        })
-        .sort((a, b) => {
-          // Sort by date (newest first) - use fromDateTime for new structure, date for old
-          const dateA = new Date(a.fromDateTime || a.date || a.createdAt);
-          const dateB = new Date(b.fromDateTime || b.date || b.createdAt);
-          return dateB - dateA;
-        });
-      
-      setBookings(userBookings);
-    }
-    setLoading(false);
-  }, []);
+            car: booking.carDetails || null
+          }));
+          
+          setBookings(bookingsWithCar);
+        }
+      } catch (error) {
+        console.error('Error loading bookings:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    loadBookings();
+  }, [user]);
 
   const getStatusBadge = (status, dateOrDateTime) => {
     if (!dateOrDateTime) return null;
@@ -157,11 +148,11 @@ const BookingHistory = () => {
               <Card key={booking.id} className="p-4 sm:p-6 border-0 shadow-soft hover:shadow-medium transition-shadow">
                 <div className="flex flex-col md:flex-row gap-4 sm:gap-6">
                   {/* Car Image */}
-                  {booking.car && (
+                  {(booking.car || booking.carDetails) && (
                     <div className="md:w-48 flex-shrink-0">
                       <img
-                        src={booking.car.image}
-                        alt={booking.car.name}
+                        src={booking.carDetails?.image || booking.car?.images?.[0] || booking.car?.image || ''}
+                        alt={booking.carDetails?.name || booking.car?.name || 'Car'}
                         className="w-full h-40 sm:h-32 object-cover rounded-xl"
                       />
                     </div>
@@ -171,13 +162,13 @@ const BookingHistory = () => {
                   <div className="flex-1">
                     <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3 sm:gap-4 mb-3 sm:mb-4">
                       <div className="flex-1">
-                        {booking.car ? (
+                        {(booking.car || booking.carDetails) ? (
                           <>
                             <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">
-                              {booking.car.name}
+                              {booking.carDetails?.name || booking.car?.name}
                             </h3>
                             <p className="text-xs sm:text-sm text-gray-600 mb-2">
-                              {booking.car.brand} • {booking.car.model}
+                              {booking.carDetails?.brand || booking.car?.brand} • {booking.carDetails?.model || booking.car?.model}
                             </p>
                           </>
                         ) : (

@@ -73,6 +73,18 @@ The production rules in this project (`firestore.rules` and `storage.rules`) imp
 - Managers can manage their company's data
 - Public users can read active companies and cars
 
+## Firestore Collections
+
+The platform uses the following Firestore collections:
+
+- **companies** - Business/tenant data (name, slug, contact, settings)
+- **users** - All users with roles (admin, manager, user)
+- **cars** - Cars linked to companies
+- **bookings** - Bookings linked to company, car, and user
+- **carBlocks** - Car blocking records for offline bookings/maintenance
+
+**Note:** The `carBlocks` collection is used by managers to block cars for specific dates/times. This prevents bookings during blocked periods and is separate from regular bookings.
+
 ## Environment Variables
 Make sure your `.env` file has all Firebase configuration:
 ```

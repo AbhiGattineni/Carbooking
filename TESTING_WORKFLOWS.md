@@ -1,6 +1,6 @@
 # CarBooking Platform - Testing Workflows & QA Guide
 
-> **Version**: 1.0.0  
+> **Version**: 1.4.0  
 > **Last Updated**: February 2026  
 > **Purpose**: Comprehensive testing checklist for the multi-tenant car booking platform  
 > **Audience**: Developers, QA Engineers, AI/LLM assistants
@@ -17,6 +17,7 @@
 6. [Car Management Testing](#6-car-management-testing)
 7. [Multi-Tenancy Testing](#7-multi-tenancy-testing)
 8. [Booking Flow Testing](#8-booking-flow-testing)
+   - 8.6 [Manager Dashboard Testing](#86-manager-dashboard-testing)
 9. [Known Issues & Fixes](#9-known-issues--fixes)
 10. [Regression Testing Checklist](#10-regression-testing-checklist)
 
@@ -76,6 +77,14 @@ Email: [Created via admin dashboard]
 Password: [User sets their own]
 Role: Company Manager
 Access: Manage assigned company only
+
+How to Create:
+1. Admin logs in at /admin
+2. Navigate to /admin/managers/new
+3. Search for user by email
+4. Select company to assign
+5. Click "Assign Manager"
+6. User must sign up/login first before being assigned
 ```
 
 ---
@@ -98,7 +107,9 @@ Access: Manage assigned company only
 |-----------|-------|-----------------|--------|
 | Admin Route (Unauthorized) | 1. Login as regular user<br>2. Navigate to /admin | Access Denied or redirect to home | ☐ |
 | Manager Route (Unauthorized) | 1. Login as regular user<br>2. Navigate to /manager | Access Denied or redirect to home | ☐ |
+| Manager Route (Wrong Company) | 1. Login as manager<br>2. Navigate to different company subdomain | Access Denied message | ☐ |
 | Admin Route (Authorized) | 1. Login as admin<br>2. Navigate to /admin | Admin dashboard loads | ☐ |
+| Manager Route (Authorized) | 1. Login as manager<br>2. Navigate to /manager | Manager dashboard loads | ☐ |
 | Protected Route (Unauthenticated) | 1. Logout<br>2. Navigate to /profile | Redirected to login | ☐ |
 
 ---
@@ -202,7 +213,27 @@ Access: Manage assigned company only
 - Users can add new images up to the 5 image limit (existing + new)
 - On submit, only non-removed existing images + new images are saved
 
-### 6.3 Car Required Fields
+### 6.3 Car Deletion
+
+| Test Case | Steps | Expected Result | Status |
+|-----------|-------|-----------------|--------|
+| Delete Button Visible | Check All Cars page | Delete button shown for each car | ☐ |
+| Click Delete Button | Click "Delete" on a car | Confirmation modal appears | ☐ |
+| Modal Content | Check modal | Shows car name and warning message | ☐ |
+| Cancel Deletion | Click "Cancel" in modal | Modal closes, car remains in list | ☐ |
+| Confirm Deletion | Click "Delete Car" in modal | Car deleted from Firestore | ☐ |
+| List Updates | After deletion | Car removed from list immediately | ☐ |
+| Database Verification | Check Firestore | Car document no longer exists | ☐ |
+| Error Handling | Delete with network error | Error message shown, car not deleted | ☐ |
+
+**Delete Functionality:**
+- Delete button appears next to View and Edit buttons
+- Confirmation modal shows car name and permanent deletion warning
+- Deletion removes car document from Firestore (not just marking as deleted)
+- List updates immediately after successful deletion
+- Cancel button allows user to abort deletion
+
+### 6.4 Car Required Fields
 
 - Name (required)
 - Brand (required)
@@ -210,7 +241,7 @@ Access: Manage assigned company only
 - 12-Hour Price (required)
 - 24-Hour Price (required)
 
-### 6.4 Car-Company Relationship
+### 6.5 Car-Company Relationship
 
 **CRITICAL: Verify cars are linked to correct company**
 
@@ -220,7 +251,7 @@ Access: Manage assigned company only
 | Manager Adds Car | 1. Manager navigates to /manager/cars/new<br>2. Creates car | Car linked to manager's company | ☐ |
 | Verify companyId | Check Firestore document | `companyId` field matches selected company | ☐ |
 
-### 6.5 Known Issue: Admin Adding Cars
+### 6.6 Known Issue: Admin Adding Cars
 
 **Problem:** When admin adds a car via `/admin/cars` or `/manager/cars/new`:
 - The `CarAdd` component uses `managerCompanyId` from `useAuth()`
@@ -253,6 +284,7 @@ Access: Manage assigned company only
 | Search Companies | Type in search box | Companies filtered by name/location | ☐ |
 | Location Filter | Select a location | Only companies in that location shown | ☐ |
 | **Select Company Shows Cars** | 1. Click on a company<br>2. Modal closes | **Cars for selected company load and display** | ☐ |
+| **URL Updates to Subdomain** | Click on a company | **Browser navigates to `company.localhost:3000` (or subdomain)** | ☐ |
 | Hero Section Updates | After selecting company | Shows "Welcome to {Company Name}" | ☐ |
 | Company Info Section | After selecting company | Shows company description, contact, service areas | ☐ |
 | Change Company Button | After selecting company | "Change Company" button appears in hero | ☐ |
@@ -321,9 +353,12 @@ Access: Manage assigned company only
 | Test Case | Steps | Expected Result | Status |
 |-----------|-------|-----------------|--------|
 | Payment Page | After booking form | Shows booking summary | ☐ |
-| Confirm Booking | Click "Confirm" | Booking created in Firestore | ☐ |
-| Success Page | After confirmation | Shows booking details | ☐ |
+| Confirm Booking | Click "Pay" button | Booking created in Firestore with companyId | ☐ |
+| Booking in Firestore | Check Firestore bookings collection | Booking has companyId, carId, userId fields | ☐ |
+| Success Page | After confirmation | Shows booking details with booking number | ☐ |
 | Booking History | Check /bookings | New booking appears | ☐ |
+| Manager Dashboard | Check /manager | Booking appears in manager dashboard | ☐ |
+| Admin Dashboard | Check /admin | Booking appears in admin dashboard | ☐ |
 
 ---
 
@@ -374,6 +409,119 @@ This test validates the complete user journey from login to booking completion.
 | Success | /success | Yes (auth required) | ☐ |
 | Terms | /terms | Yes | ☐ |
 | Privacy | /privacy | Yes | ☐ |
+
+---
+
+## 8.6 Manager Dashboard Testing
+
+### 8.6.1 Manager Dashboard Access
+
+| Test Case | Steps | Expected Result | Status |
+|-----------|-------|-----------------|--------|
+| Manager Assignment | 1. Admin assigns user as manager<br>2. User logs in | User role set to 'manager' with companyId | ☐ |
+| Manager Login | 1. Login as manager<br>2. Navigate to /manager | Manager dashboard loads | ☐ |
+| Direct URL Access | 1. Logged in as manager<br>2. Go to http://localhost:3000/manager | Manager dashboard loads | ☐ |
+| Dashboard Stats | Check stats cards | Shows company-specific stats (cars, bookings, revenue) | ☐ |
+| Quick Actions | Check quick action cards | Shows: Add Car, Manage Bookings, Block Cars, Company Settings | ☐ |
+| Recent Cars | Check recent cars section | Shows company's cars | ☐ |
+| Recent Bookings | Check recent bookings section | Shows company's bookings | ☐ |
+| Sidebar Navigation | Check sidebar links | Shows: Dashboard, Cars, Bookings, Company Settings | ☐ |
+
+### 8.6.2 Company Settings
+
+| Test Case | Steps | Expected Result | Status |
+|-----------|-------|-----------------|--------|
+| Access Settings | Navigate to /manager/settings | Company settings page loads | ☐ |
+| Load Company Data | Check form fields | All company fields pre-populated | ☐ |
+| Edit Company Name | Update name and save | Company name updated in Firestore | ☐ |
+| Upload Logo | Upload new logo | Logo uploaded to Firebase Storage | ☐ |
+| Toggle Company Status | Click status toggle | Company status changes (active/inactive) | ☐ |
+| Update Contact Info | Update phone/email | Contact info saved | ☐ |
+| Update Operating Hours | Change hours and closed days | Operating hours saved | ☐ |
+| Update Pricing Config | Change service charge/GST | Pricing config saved | ☐ |
+| Slug Field | Check slug field | Slug field not editable (admin-only) | ☐ |
+
+### 8.6.3 Car Management (Manager)
+
+| Test Case | Steps | Expected Result | Status |
+|-----------|-------|-----------------|--------|
+| View Cars | Navigate to /manager/cars | Shows only company's cars | ☐ |
+| Add Car | Click "Add Car" | Car add form loads | ☐ |
+| Create Car | Fill form and submit | Car created with correct companyId | ☐ |
+| Edit Car | Click "Edit" on a car | Car edit form loads with data | ☐ |
+| Update Car | Modify and save | Car updated in Firestore | ☐ |
+| Toggle Car Status | Click status toggle | Car status changes (active/inactive/maintenance) | ☐ |
+| Delete Car | Click "Delete" and confirm | Car deleted from Firestore | ☐ |
+| Block Car | Click "Block Car" in dropdown | Block car modal opens | ☐ |
+| Create Block | Fill block form (dates/times) | Block created in carBlocks collection | ☐ |
+| View Existing Blocks | Open block modal | Shows existing blocks for car | ☐ |
+| Delete Block | Click X on a block | Block removed | ☐ |
+
+### 8.6.4 Booking Management (Manager)
+
+| Test Case | Steps | Expected Result | Status |
+|-----------|-------|-----------------|--------|
+| View Bookings | Navigate to /manager/bookings | Shows all company bookings | ☐ |
+| Search Bookings | Enter search query | Bookings filtered by booking number, customer, car | ☐ |
+| Filter by Status | Select status filter | Bookings filtered by status | ☐ |
+| Create Offline Booking | Click "Create Offline Booking" | Offline booking form modal opens | ☐ |
+| Fill Offline Booking | Enter customer details, dates, amount | Form validates correctly | ☐ |
+| Submit Offline Booking | Click "Create Booking" | Booking created with bookingType: 'offline' | ☐ |
+| Update Booking Status | Click status action button | Booking status updated | ☐ |
+| Cancel Booking | Click "Cancel" and provide reason | Booking status set to 'cancelled' | ☐ |
+| Mark Completed | Click "Mark Completed" | Booking status set to 'completed' | ☐ |
+| Booking Details | Check booking card | Shows customer, car, dates, amount, status | ☐ |
+
+### 8.6.5 Car Blocking
+
+| Test Case | Steps | Expected Result | Status |
+|-----------|-------|-----------------|--------|
+| Block Car Modal | Click "Block Car" on a car | Modal opens with date/time pickers | ☐ |
+| Select Block Dates | Choose from/to date and time | Dates validated (to > from) | ☐ |
+| Add Block Reason | Enter reason (optional) | Reason saved with block | ☐ |
+| Select Block Type | Choose type (offline_booking/maintenance/other) | Type saved | ☐ |
+| Create Block | Submit block form | Block created in carBlocks collection | ☐ |
+| View Existing Blocks | Open block modal | Shows all existing blocks for car | ☐ |
+| Delete Block | Click X on existing block | Block deleted from Firestore | ☐ |
+| Block Affects Availability | Check car availability | Blocked times show as unavailable | ☐ |
+
+### 8.6.6 Complete Manager Workflow Test (End-to-End)
+
+This test validates the complete manager journey from assignment to managing company operations.
+
+#### Prerequisites
+- Admin account: anddhensoftware@gmail.com / Anddhen@1234
+- Test user account (to be assigned as manager)
+- At least one company created
+
+#### Steps
+
+| Step | Action | Expected Result | Status |
+|------|--------|-----------------|--------|
+| 1 | Admin logs in | Admin dashboard loads | ☐ |
+| 2 | Navigate to /admin/managers/new | Manager assignment page loads | ☐ |
+| 3 | Search for user by email | User found (must exist in system) | ☐ |
+| 4 | Select company from dropdown | Company selected | ☐ |
+| 5 | Click "Assign Manager" | Manager assigned, redirected to manager list | ☐ |
+| 6 | Logout as admin | Session cleared | ☐ |
+| 7 | Login as newly assigned manager | Manager dashboard accessible | ☐ |
+| 8 | Navigate to /manager | Manager dashboard loads with company stats | ☐ |
+| 9 | Check dashboard stats | Shows company's cars, bookings, revenue | ☐ |
+| 10 | Navigate to /manager/cars | Car list shows company's cars | ☐ |
+| 11 | Click "Add Car" | Car add form loads | ☐ |
+| 12 | Fill car form and submit | Car created with correct companyId | ☐ |
+| 13 | Click "Block Car" on a car | Block modal opens | ☐ |
+| 14 | Fill block form (dates/times) | Block created | ☐ |
+| 15 | Navigate to /manager/bookings | Booking list shows company bookings | ☐ |
+| 16 | Click "Create Offline Booking" | Offline booking form opens | ☐ |
+| 17 | Fill offline booking form | Booking created with bookingType: 'offline' | ☐ |
+| 18 | Update booking status | Booking status changes | ☐ |
+| 19 | Navigate to /manager/settings | Company settings page loads | ☐ |
+| 20 | Update company name | Company name updated | ☐ |
+| 21 | Toggle company status | Company status changes | ☐ |
+| 22 | Verify manager can't edit slug | Slug field not editable | ☐ |
+| 23 | Logout as manager | Session cleared | ☐ |
+| 24 | Login as regular user | Manager acts as regular user for other companies | ☐ |
 
 ---
 
@@ -494,6 +642,32 @@ loadCar();
 
 ---
 
+### Issue 7: Bookings Not Showing in Manager/Admin Dashboards ✅ FIXED
+
+**Symptom:** Bookings created by users were not appearing in manager or admin dashboards
+
+**Location:** `src/pages/Payment.js`, `src/pages/BookingHistory.js`
+
+**Root Cause:**
+- Payment.js was using `addBooking` from `../data/carsData.js` which saved to localStorage
+- Bookings were not being saved to Firestore
+- BookingHistory.js was reading from localStorage instead of Firestore
+
+**Fix Applied:**
+- Updated Payment.js to use Firebase `createBooking` function
+- Added `companyId` from car object when creating bookings
+- Updated to use `useAuth` for user info instead of localStorage
+- Updated BookingHistory.js to use `getBookingsByUser` from Firebase
+- All bookings now saved to Firestore with proper `companyId` field
+- Bookings now appear in manager dashboard (filtered by companyId)
+- Bookings now appear in admin dashboard (all bookings)
+
+**Files Modified:**
+- `src/pages/Payment.js` - Changed from localStorage to Firebase
+- `src/pages/BookingHistory.js` - Changed from localStorage to Firebase
+
+---
+
 ## 10. Regression Testing Checklist
 
 Run this checklist after any significant code changes:
@@ -569,7 +743,10 @@ db.collection('cars').where('companyId', '==', 'YOUR_COMPANY_ID').get()
 | Add Company | /admin/companies/new | Yes (Admin) |
 | Manager Dashboard | /manager | Yes (Manager) |
 | Manager Cars | /manager/cars | Yes (Manager) |
+| Manager Bookings | /manager/bookings | Yes (Manager) |
+| Manager Settings | /manager/settings | Yes (Manager) |
 | Add Car | /manager/cars/new | Yes (Manager) |
+| Edit Car | /manager/cars/:id | Yes (Manager) |
 
 ---
 
@@ -580,6 +757,8 @@ db.collection('cars').where('companyId', '==', 'YOUR_COMPANY_ID').get()
 | 1.0.0 | Feb 2026 | Initial document with known issues |
 | 1.1.0 | Feb 2026 | Added company selection modal tests, user booking flow E2E test, marked issues as fixed |
 | 1.2.0 | Feb 2026 | Added car editing tests (6.2), documented Issue 6 fix for edit page data loading and image handling |
+| 1.3.0 | Feb 2026 | Added car deletion tests (6.3), documented delete functionality with confirmation modal |
+| 1.4.0 | Feb 2026 | Added manager dashboard testing section (8.6), car blocking tests, booking flow fix (Issue 7), updated routes table |
 
 ---
 

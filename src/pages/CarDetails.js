@@ -14,6 +14,7 @@ import Navbar from '../components/Navbar';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import HourlyView from '../components/HourlyView';
 import { getCarById } from '../firebase/cars';
+import { getBookingsByCar } from '../firebase/bookings';
 
 const CarDetails = () => {
   const { id } = useParams();
@@ -21,6 +22,7 @@ const CarDetails = () => {
   const [car, setCar] = useState(null);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
+  const [bookings, setBookings] = useState([]);
   const [formData, setFormData] = useState({
     fromDate: '',
     fromTime: '10',
@@ -64,12 +66,24 @@ const CarDetails = () => {
       }
     }
 
-    // Load car from Firebase
+    // Load car and bookings from Firebase
     const loadCar = async () => {
       try {
-        const result = await getCarById(id);
-        if (result.car) {
-          setCar(result.car);
+        const [carResult, bookingsResult] = await Promise.all([
+          getCarById(id),
+          getBookingsByCar(id)
+        ]);
+        
+        if (carResult.car) {
+          setCar(carResult.car);
+        }
+        
+        if (bookingsResult.bookings) {
+          // Filter only confirmed and pending bookings
+          const activeBookings = bookingsResult.bookings.filter(
+            b => b.status === 'confirmed' || b.status === 'pending'
+          );
+          setBookings(activeBookings);
         }
       } catch (error) {
         console.error('Error loading car:', error);
@@ -102,20 +116,20 @@ const CarDetails = () => {
     }
   }, [formData, car]);
 
-  // Update blocked hours when dates change
+  // Update blocked hours when dates or bookings change
   useEffect(() => {
-    if (car && formData.fromDate) {
-      const blocked = getBlockedHoursForDate(car.id, formData.fromDate);
+    if (car && formData.fromDate && bookings.length >= 0) {
+      const blocked = getBlockedHoursForDate(car.id, formData.fromDate, bookings);
       setBlockedHours(prev => ({ ...prev, fromDate: blocked }));
     }
-  }, [car, formData.fromDate]);
+  }, [car, formData.fromDate, bookings]);
 
   useEffect(() => {
-    if (car && formData.toDate) {
-      const blocked = getBlockedHoursForDate(car.id, formData.toDate);
+    if (car && formData.toDate && bookings.length >= 0) {
+      const blocked = getBlockedHoursForDate(car.id, formData.toDate, bookings);
       setBlockedHours(prev => ({ ...prev, toDate: blocked }));
     }
-  }, [car, formData.toDate]);
+  }, [car, formData.toDate, bookings]);
 
   const handleFromDateChange = (value) => {
     setFormData(prev => ({ ...prev, fromDate: value }));
@@ -170,7 +184,7 @@ const CarDetails = () => {
       }
       
       // Check availability
-      if (hours >= 6 && !isCarAvailable(car.id, fromDateTime, toDateTime)) {
+      if (hours >= 6 && !isCarAvailable(car.id, fromDateTime, toDateTime, null, bookings)) {
         newErrors.general = 'This time range conflicts with an existing booking. Please choose different dates/times.';
       }
     }
@@ -269,11 +283,17 @@ const CarDetails = () => {
           <div className="lg:col-span-2 space-y-6">
             {/* Car Image */}
             <Card className="overflow-hidden border-0 shadow-soft p-0">
-              <img
-                src={car.image}
-                alt={car.name}
-                className="w-full h-48 sm:h-64 md:h-96 object-cover"
-              />
+              {car.images?.[0] || car.image ? (
+                <img
+                  src={car.images?.[0] || car.image}
+                  alt={car.name}
+                  className="w-full h-48 sm:h-64 md:h-96 object-cover"
+                />
+              ) : (
+                <div className="w-full h-48 sm:h-64 md:h-96 bg-gray-200 flex items-center justify-center">
+                  <span className="text-gray-400 text-lg">No image available</span>
+                </div>
+              )}
             </Card>
 
             {/* Car Details */}
@@ -284,11 +304,15 @@ const CarDetails = () => {
                     <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1 sm:mb-2">{car.name}</h1>
                     <p className="text-base sm:text-lg text-gray-600">{car.brand} • {car.model}</p>
                   </div>
-                  <div className="flex items-center gap-1 bg-yellow-50 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg">
-                    <FiStar className="text-yellow-400 fill-yellow-400 w-4 h-4 sm:w-5 sm:h-5" />
-                    <span className="font-semibold text-gray-900 text-sm sm:text-base">{car.rating}</span>
-                    <span className="text-gray-500 text-xs sm:text-sm">({car.totalReviews})</span>
-                  </div>
+                  {(car.rating !== undefined && car.rating !== null && Number(car.rating) > 0) && (
+                    <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-400 to-yellow-500 text-white px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg shadow-md border border-yellow-300">
+                      <FiStar className="fill-white text-white w-4 h-4 sm:w-5 sm:h-5" />
+                      <span className="font-bold text-white text-sm sm:text-base">{Number(car.rating).toFixed(1)}</span>
+                      {car.totalReviews !== undefined && car.totalReviews !== null && Number(car.totalReviews) > 0 && (
+                        <span className="text-yellow-100 text-xs sm:text-sm">({car.totalReviews})</span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-sm sm:text-base text-gray-700 leading-relaxed mb-4 sm:mb-6">{car.description}</p>
@@ -357,6 +381,7 @@ const CarDetails = () => {
                 <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Check Availability</h2>
               </div>
               <AvailabilityCalendar
+                bookings={bookings}
                 carId={car.id}
                 selectedDate={selectingFor === 'from' ? formData.fromDate : formData.toDate}
                 onDateSelect={(date) => {
@@ -376,6 +401,7 @@ const CarDetails = () => {
             {/* Hourly View */}
             {(formData.fromDate || formData.toDate) && (
               <HourlyView
+                bookings={bookings}
                 carId={car.id}
                 date={selectingFor === 'from' ? formData.fromDate : formData.toDate || formData.fromDate}
               />

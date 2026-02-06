@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   FiTruck, FiCalendar, FiDollarSign, 
-  FiTrendingUp, FiPlus, FiArrowRight, FiClock
+  FiTrendingUp, FiPlus, FiArrowRight, FiClock,
+  FiSettings, FiLock
 } from 'react-icons/fi';
 import { ManagerLayout } from '../../components/layout';
 import { Card, Loading } from '../../components/common';
@@ -119,7 +120,7 @@ const ManagerDashboard = () => {
           subtext="All time"
         />
         <StatCard
-          title="This Month"
+          title="Upcoming"
           value={stats.bookings.upcoming || 0}
           icon={FiTrendingUp}
           color="bg-amber-500"
@@ -128,30 +129,58 @@ const ManagerDashboard = () => {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <Link to="/manager/cars/new">
-          <Card className="p-6 hover:shadow-md transition-shadow cursor-pointer border-2 border-dashed border-gray-200 hover:border-primary-300">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
-                <FiPlus size={24} className="text-primary-600" />
+          <Card className="p-4 hover:shadow-md transition-shadow cursor-pointer border-2 border-dashed border-gray-200 hover:border-primary-300">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center">
+                <FiPlus size={20} className="text-primary-600" />
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900">Add New Car</h3>
-                <p className="text-sm text-gray-500">List a new vehicle for rental</p>
+                <h3 className="font-semibold text-gray-900 text-sm">Add New Car</h3>
+                <p className="text-xs text-gray-500">List a new vehicle</p>
               </div>
             </div>
           </Card>
         </Link>
         
         <Link to="/manager/bookings">
-          <Card className="p-6 hover:shadow-md transition-shadow cursor-pointer border-2 border-dashed border-gray-200 hover:border-primary-300">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                <FiClock size={24} className="text-purple-600" />
+          <Card className="p-4 hover:shadow-md transition-shadow cursor-pointer border-2 border-dashed border-gray-200 hover:border-primary-300">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                <FiCalendar size={20} className="text-purple-600" />
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900">Manage Bookings</h3>
-                <p className="text-sm text-gray-500">View and manage all reservations</p>
+                <h3 className="font-semibold text-gray-900 text-sm">Manage Bookings</h3>
+                <p className="text-xs text-gray-500">View all reservations</p>
+              </div>
+            </div>
+          </Card>
+        </Link>
+        
+        <Link to="/manager/cars">
+          <Card className="p-4 hover:shadow-md transition-shadow cursor-pointer border-2 border-dashed border-gray-200 hover:border-primary-300">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                <FiLock size={20} className="text-blue-600" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 text-sm">Block Cars</h3>
+                <p className="text-xs text-gray-500">Block dates/times</p>
+              </div>
+            </div>
+          </Card>
+        </Link>
+        
+        <Link to="/manager/settings">
+          <Card className="p-4 hover:shadow-md transition-shadow cursor-pointer border-2 border-dashed border-gray-200 hover:border-primary-300">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
+                <FiSettings size={20} className="text-amber-600" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 text-sm">Company Settings</h3>
+                <p className="text-xs text-gray-500">Edit company details</p>
               </div>
             </div>
           </Card>

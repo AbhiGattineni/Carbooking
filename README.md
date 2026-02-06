@@ -1,20 +1,41 @@
-# Car Booking App
+# CarBooking Platform - Multi-Tenant SaaS
 
-A modern, clean React.js car booking application with Firebase Authentication and Firestore database integration. Built with Tailwind CSS for a professional, responsive UI/UX.
+A modern, multi-tenant SaaS platform for car rental businesses. Each business gets their own branded subdomain while sharing the same platform infrastructure. Built with React.js, Firebase, and Tailwind CSS.
 
 ## Features
 
-- 🚗 **Browse Available Cars** - View all available cars with filters and search
-- 📅 **Flexible 12-Hour Booking** - Select any start time, automatically books for 12 hours
+### For Customers
+- 🚗 **Browse Available Cars** - View cars with filters and search
+- 📅 **Flexible Booking** - Select any start/end date and time
 - 🔒 **Smart Time Blocking** - Prevents overlapping bookings automatically
-- 📸 **License Upload** - Upload or capture driving license (front & back) with camera support
+- 📸 **License Upload** - Upload driving license (front & back) with camera support
 - 💳 **Payment Integration** - Payment page with bill summary (PhonePe integration ready)
 - ✅ **Booking Confirmation** - Success page with booking details
-- 👤 **User Profile** - Profile management with edit functionality1
+- 👤 **User Profile** - Profile management with edit functionality
+- 📋 **Booking History** - View all past and upcoming bookings
+
+### For Managers (Company Owners)
+- 🏢 **Company Dashboard** - Overview of company stats, cars, and bookings
+- ⚙️ **Company Settings** - Edit company details, toggle active/inactive status
+- 🚗 **Car Management** - Add, edit, delete cars for their company
+- 🚫 **Car Blocking** - Block cars for specific dates/times (for offline bookings/maintenance)
+- 📅 **Booking Management** - View all company bookings, create offline bookings
+- 📊 **Company Analytics** - View revenue, booking stats, car availability
+
+### For Platform Admins
+- 🌐 **Platform Dashboard** - Overview of all companies, cars, bookings
+- 🏢 **Company Management** - Onboard new companies, manage existing ones
+- 👥 **Manager Assignment** - Assign managers to companies
+- 🚗 **Car Management** - View and manage all cars across all companies
+- 📊 **Platform Analytics** - Platform-wide statistics and insights
+
+### Technical Features
 - 🔐 **Firebase Auth** - Secure authentication with email/password and Google Sign-In
-- 💾 **Firestore Database** - User data stored securely in Firestore
+- 💾 **Firestore Database** - Real-time data storage with proper data isolation
 - 🎨 **Modern UI/UX** - Clean, professional design with Tailwind CSS
 - 📱 **Fully Responsive** - Works seamlessly on all devices
+- 🔒 **Role-Based Access Control** - Admin, Manager, and User roles with proper permissions
+- 🌍 **Multi-Tenancy** - Subdomain-based tenant isolation
 
 ## Tech Stack
 
@@ -29,30 +50,30 @@ A modern, clean React.js car booking application with Firebase Authentication an
 ```
 src/
   ├── components/
-  │   ├── common/          # Reusable components
-  │   │   ├── Button.js
-  │   │   ├── Loading.js
-  │   │   ├── Card.js
-  │   │   ├── Input.js
-  │   │   ├── Modal.js
-  │   │   └── index.js
-  │   └── LicenseUpload.js # License upload component
-  ├── pages/               # Page components
-  │   ├── Home.js          # Car listing page
-  │   ├── Login.js         # Login page
-  │   ├── Register.js      # Registration page
-  │   ├── Profile.js       # User profile page
+  │   ├── common/          # Reusable components (Button, Card, Input, Loading, Modal)
+  │   ├── layout/          # Layout components (AdminLayout, ManagerLayout, Navbar)
+  │   ├── routes/          # Route protection (AdminRoute, ManagerRoute, ProtectedRoute)
+  │   ├── modals/          # Modal components (CompanySelectModal)
+  │   └── ...              # Feature components (AvailabilityCalendar, HourlyView, LicenseUpload)
+  ├── pages/
+  │   ├── admin/           # Admin pages (Dashboard, CompanyList, ManagerList, etc.)
+  │   ├── manager/         # Manager pages (Dashboard, CarList, BookingList, CompanySettings)
+  │   ├── Home.js          # Tenant-aware car listing page
   │   ├── CarDetails.js    # Car details and booking form
-  │   ├── Payment.js       # Payment page
-  │   └── Success.js       # Booking success page
-  ├── data/                # Static data
-  │   └── carsData.js      # Cars and bookings data
-  ├── firebase/            # Firebase configuration
-  │   ├── config.js
-  │   ├── auth.js
-  │   └── firestore.js
+  │   ├── Payment.js       # Payment page (creates booking in Firestore)
+  │   ├── BookingHistory.js # User booking history
+  │   └── ...              # Other pages (Login, Register, Profile, etc.)
+  ├── firebase/            # Firebase functions
+  │   ├── companies.js     # Company CRUD operations
+  │   ├── cars.js          # Car CRUD + blocking functions
+  │   ├── bookings.js      # Booking CRUD operations
+  │   ├── users.js         # User/Manager management
+  │   └── ...              # Other Firebase utilities
   ├── context/            # React Context
-  │   └── AuthContext.js
+  │   ├── AuthContext.js   # Authentication and role management
+  │   └── TenantContext.js # Multi-tenant company context
+  ├── data/               # Static data and utilities
+  │   └── carsData.js      # Helper functions for date/time calculations
   ├── App.js              # Main app component with routing
   └── index.js            # Entry point
 ```
@@ -135,20 +156,39 @@ The app will open at [http://localhost:3000](http://localhost:3000)
 
 ### User Flow
 
-1. **Register** - Create a new account with email/password or Google Sign-In
-2. **Login** - Sign in with email/password or Google account
-3. **Browse Cars** - View available cars with search and filters
-4. **Book a Car** - Select a car, choose date and start time (12-hour booking)
+1. **Select Company** - Choose a company from the main site or visit company subdomain
+2. **Register/Login** - Create account or sign in with email/password or Google
+3. **Browse Cars** - View company's available cars with search and filters
+4. **Book a Car** - Select car, choose from/to date and time
 5. **Payment** - Review booking summary and proceed to payment
 6. **Upload License** - After confirmation, upload driving license
-7. **Profile** - Manage your account information (synced with Firestore)
+7. **View Bookings** - Check booking history in profile section
+
+### Manager Flow
+
+1. **Admin Assigns Manager** - Admin assigns user as manager to a company
+2. **Manager Login** - Manager logs in with their credentials
+3. **Access Dashboard** - Navigate to `/manager` to see company dashboard
+4. **Manage Company** - Edit company settings, toggle active/inactive status
+5. **Manage Cars** - Add, edit, delete cars, block cars for dates/times
+6. **Manage Bookings** - View bookings, create offline bookings, update status
+
+### Admin Flow
+
+1. **Admin Login** - Login with admin email (anddhensoftware@gmail.com)
+2. **Access Dashboard** - Navigate to `/admin` to see platform dashboard
+3. **Onboard Companies** - Create new companies with all details
+4. **Assign Managers** - Assign users as managers to companies
+5. **Manage Platform** - View all companies, cars, bookings across platform
 
 ### Booking System
 
-- **Flexible Timing**: Choose any start time
-- **12-Hour Duration**: Automatically calculated from start time
-- **Smart Blocking**: System prevents overlapping bookings
-- **Visual Feedback**: Shows already booked time ranges
+- **Flexible Timing**: Choose any start and end date/time
+- **Duration Calculation**: Automatically calculates hours and pricing
+- **Smart Blocking**: Prevents overlapping bookings and respects car blocks
+- **Offline Bookings**: Managers can create bookings for walk-ins/phone bookings
+- **Car Blocking**: Managers can block cars for maintenance or offline bookings
+- **Visual Feedback**: Shows already booked and blocked time ranges
 
 ## Environment Variables
 
@@ -171,25 +211,46 @@ All environment variables must be prefixed with `REACT_APP_` for Create React Ap
 - `npm build` - Builds the app for production
 - `npm test` - Launches the test runner
 
-## Static Data
+## Database Collections
 
-The app currently uses static data from `src/data/carsData.js`. This represents the database structure for future Firestore implementation:
+The platform uses Firebase Firestore with the following collections:
 
-- **Cars Data**: Car details, pricing, features, availability
-- **Bookings Data**: Existing bookings for time blocking
-- **Helper Functions**: Time slot availability checking
+- **companies** - Business/tenant data
+- **users** - All users (admin, manager, customer) with roles
+- **cars** - Cars linked to companies
+- **bookings** - Bookings linked to company, car, and user
+- **carBlocks** - Car blocking records for offline bookings/maintenance
+
+## Key Features Implemented
+
+- ✅ Multi-tenant architecture with subdomain support
+- ✅ Role-based access control (Admin, Manager, User)
+- ✅ Company onboarding and management
+- ✅ Manager dashboard with full company control
+- ✅ Car management with blocking functionality
+- ✅ Booking system with Firestore integration
+- ✅ Offline booking creation by managers
+- ✅ Company settings management
+- ✅ Firebase Authentication and Firestore database
+- ✅ Firebase Storage for images
 
 ## Future Enhancements
 
-- [ ] Firebase Firestore integration for real-time data
-- [ ] Google Sign-In integration
-- [ ] Admin panel for car management
 - [ ] PhonePe payment gateway integration
-- [ ] Email notifications
-- [ ] Booking history
-- [ ] Advanced time picker with visual blocking
-- [ ] Receipt PDF generation
-- [ ] Reviews and ratings system
+- [ ] Email notifications (booking confirmation, reminders)
+- [ ] SMS notifications
+- [ ] Invoice/Receipt PDF generation
+- [ ] Customer reviews and ratings system
+- [ ] Advanced analytics and reporting
+- [ ] Mobile app (React Native)
+- [ ] Driver management module
+- [ ] Vehicle tracking (GPS)
+
+## Documentation
+
+- **[PLATFORM_IMPLEMENTATION_PLAN.md](./PLATFORM_IMPLEMENTATION_PLAN.md)** - Complete implementation reference
+- **[TESTING_WORKFLOWS.md](./TESTING_WORKFLOWS.md)** - Testing checklist and QA workflows
+- **[FIREBASE_SETUP.md](./FIREBASE_SETUP.md)** - Firebase configuration guide
 
 ## Design Philosophy
 
@@ -197,7 +258,8 @@ The app currently uses static data from `src/data/carsData.js`. This represents 
 - **Professional**: Business-ready UI/UX
 - **Responsive**: Mobile-first approach
 - **Accessible**: Proper contrast and keyboard navigation
-- **Blue Color Palette**: Professional and trustworthy appearance
+- **Multi-Tenant**: Each company gets branded experience
+- **Role-Based**: Different interfaces for Admin, Manager, and Users
 
 ## License
 

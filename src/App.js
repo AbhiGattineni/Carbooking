@@ -35,23 +35,25 @@ import {
 import { 
   ManagerDashboard, 
   CarList as ManagerCarList,
-  CarAdd 
+  CarAdd
 } from './pages/manager';
+import ManagerBookingList from './pages/manager/BookingList';
+import CompanySettings from './pages/manager/CompanySettings';
 
 function App() {
   return (
     <Router>
       <AuthProvider>
         <TenantProvider>
-          <Routes>
+      <Routes>
             {/* Public Routes */}
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/car/:id" element={<CarDetails />} />
-            <Route path="/terms" element={<TermsAndConditions />} />
-            <Route path="/privacy" element={<PrivacyPolicy />} />
-            <Route path="/refund-cancellation" element={<RefundCancellationPolicy />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/car/:id" element={<CarDetails />} />
+        <Route path="/terms" element={<TermsAndConditions />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/refund-cancellation" element={<RefundCancellationPolicy />} />
             
             {/* Protected Routes (User) */}
             <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
@@ -77,12 +79,12 @@ function App() {
             <Route path="/manager/cars" element={<ManagerRoute><ManagerCarList /></ManagerRoute>} />
             <Route path="/manager/cars/new" element={<ManagerRoute><CarAdd /></ManagerRoute>} />
             <Route path="/manager/cars/:id" element={<ManagerRoute><CarAdd /></ManagerRoute>} />
-            <Route path="/manager/bookings" element={<ManagerRoute><ManagerDashboard /></ManagerRoute>} />
-            <Route path="/manager/settings" element={<ManagerRoute><ManagerDashboard /></ManagerRoute>} />
+            <Route path="/manager/bookings" element={<ManagerRoute><ManagerBookingList /></ManagerRoute>} />
+            <Route path="/manager/settings" element={<ManagerRoute><CompanySettings /></ManagerRoute>} />
             
             {/* 404 - Catch all */}
             <Route path="*" element={<NotFound />} />
-          </Routes>
+      </Routes>
         </TenantProvider>
       </AuthProvider>
     </Router>
