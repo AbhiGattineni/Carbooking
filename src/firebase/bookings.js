@@ -115,7 +115,7 @@ export const getBookingsByCar = async (carId, dateRange = {}) => {
   try {
     let constraints = [
       where('carId', '==', carId),
-      where('status', 'in', ['pending', 'confirmed'])
+      where('status', '==', 'confirmed') // Only confirmed bookings block calendar
     ];
     
     const q = query(collection(db, COLLECTION_NAME), ...constraints);

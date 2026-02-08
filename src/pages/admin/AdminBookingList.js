@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { FiCalendar, FiFilter, FiSearch, FiTruck, FiUser, FiDollarSign } from 'react-icons/fi';
+import { FiCalendar, FiFilter, FiSearch, FiTruck, FiUser, FiDollarSign, FiCheck, FiX } from 'react-icons/fi';
 import { AdminLayout } from '../../components/layout';
-import { Card, Loading } from '../../components/common';
-import { getAllBookings } from '../../firebase/bookings';
+import { Card, Loading, Button, AlertModal, ConfirmDialog } from '../../components/common';
+import { getAllBookings, updateBooking, cancelBooking } from '../../firebase/bookings';
 import { getAllCompanies } from '../../firebase/companies';
 
 const AdminBookingList = () => {
@@ -12,6 +12,11 @@ const AdminBookingList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCompany, setSelectedCompany] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
+  const [alert, setAlert] = useState({ isOpen: false, type: 'success', title: '', message: '' });
+  const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, message: '', onConfirm: null, title: '', type: 'warning' });
+  const [cancelReason, setCancelReason] = useState('');
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [bookingToCancel, setBookingToCancel] = useState(null);
 
   useEffect(() => {
     loadData();
@@ -77,6 +82,88 @@ const AdminBookingList = () => {
   // Calculate totals
   const totalRevenue = filteredBookings.reduce((sum, b) => sum + (b.totalAmount || 0), 0);
 
+  // Handle status update
+  const handleStatusUpdate = (bookingId, newStatus) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Change Booking Status',
+      message: `Are you sure you want to change the booking status to ${newStatus}?`,
+      type: 'warning',
+      onConfirm: async () => {
+        try {
+          const result = await updateBooking(bookingId, { status: newStatus });
+          if (result.error) {
+            setAlert({
+              isOpen: true,
+              type: 'error',
+              title: 'Update Failed',
+              message: result.error || 'Failed to update status. Please try again.'
+            });
+          } else {
+            setAlert({
+              isOpen: true,
+              type: 'success',
+              title: 'Status Updated',
+              message: `Booking status has been changed to ${newStatus}.`
+            });
+            loadData();
+          }
+        } catch (error) {
+          console.error('Error updating booking:', error);
+          setAlert({
+            isOpen: true,
+            type: 'error',
+            title: 'Update Failed',
+            message: 'An error occurred while updating the booking status.'
+          });
+        }
+        setConfirmDialog({ ...confirmDialog, isOpen: false });
+      }
+    });
+  };
+
+  // Handle cancel booking
+  const handleCancelBooking = (booking) => {
+    setBookingToCancel(booking);
+    setShowCancelDialog(true);
+  };
+
+  const confirmCancelBooking = async () => {
+    if (!bookingToCancel) return;
+    
+    try {
+      const result = await cancelBooking(bookingToCancel.id, cancelReason || 'No reason provided', 'admin');
+      if (result.error) {
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Cancellation Failed',
+          message: result.error || 'Failed to cancel booking. Please try again.'
+        });
+      } else {
+        setAlert({
+          isOpen: true,
+          type: 'success',
+          title: 'Booking Cancelled',
+          message: 'The booking has been cancelled successfully.'
+        });
+        loadData();
+      }
+    } catch (error) {
+      console.error('Error cancelling booking:', error);
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Cancellation Failed',
+        message: 'An error occurred while cancelling the booking.'
+      });
+    }
+    
+    setShowCancelDialog(false);
+    setBookingToCancel(null);
+    setCancelReason('');
+  };
+
   if (loading) {
     return (
       <AdminLayout title="All Bookings">
@@ -137,6 +224,19 @@ const AdminBookingList = () => {
                 {bookings.filter(b => b.status === 'cancelled').length}
               </p>
               <p className="text-sm text-gray-500">Cancelled</p>
+            </div>
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center">
+              <FiCalendar className="text-yellow-600" size={20} />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-gray-900">
+                {bookings.filter(b => b.status === 'pending').length}
+              </p>
+              <p className="text-sm text-gray-500">Pending</p>
             </div>
           </div>
         </Card>
@@ -252,6 +352,8 @@ const AdminBookingList = () => {
                         ? 'bg-blue-100 text-blue-700'
                         : booking.status === 'cancelled'
                         ? 'bg-red-100 text-red-700'
+                        : booking.status === 'pending'
+                        ? 'bg-yellow-100 text-yellow-700'
                         : 'bg-gray-100 text-gray-700'
                     }`}>
                       {booking.status}
@@ -282,11 +384,120 @@ const AdminBookingList = () => {
                   </p>
                 </div>
               </div>
+
+              {/* Action Buttons */}
+              <div className="mt-4 pt-4 border-t border-gray-200 flex flex-wrap gap-2">
+                {booking.status === 'pending' && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleStatusUpdate(booking.id, 'confirmed')}
+                      className="flex items-center gap-2"
+                    >
+                      <FiCheck size={14} />
+                      Confirm
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleCancelBooking(booking)}
+                      className="flex items-center gap-2 text-red-600 hover:text-red-700"
+                    >
+                      <FiX size={14} />
+                      Cancel
+                    </Button>
+                  </>
+                )}
+                {booking.status === 'confirmed' && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleStatusUpdate(booking.id, 'completed')}
+                      className="flex items-center gap-2"
+                    >
+                      <FiCheck size={14} />
+                      Mark Completed
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleCancelBooking(booking)}
+                      className="flex items-center gap-2 text-red-600 hover:text-red-700"
+                    >
+                      <FiX size={14} />
+                      Cancel
+                    </Button>
+                  </>
+                )}
+              </div>
             </Card>
           ))}
         </div>
       )}
       </div>
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ ...alert, isOpen: false })}
+        type={alert.type}
+        title={alert.title}
+        message={alert.message}
+      />
+
+      {/* Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+        onConfirm={confirmDialog.onConfirm}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        type={confirmDialog.type}
+      />
+
+      {/* Cancel Booking Dialog */}
+      {showCancelDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <Card className="max-w-md w-full p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Cancel Booking</h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Are you sure you want to cancel this booking? This action cannot be undone.
+            </p>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Cancellation Reason (Optional)
+              </label>
+              <textarea
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                placeholder="Enter reason for cancellation..."
+              />
+            </div>
+            <div className="flex gap-3 justify-end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowCancelDialog(false);
+                  setBookingToCancel(null);
+                  setCancelReason('');
+                }}
+              >
+                Keep Booking
+              </Button>
+              <Button
+                variant="danger"
+                onClick={confirmCancelBooking}
+              >
+                Cancel Booking
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </AdminLayout>
   );
 };

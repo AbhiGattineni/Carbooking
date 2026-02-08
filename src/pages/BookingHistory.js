@@ -43,17 +43,7 @@ const BookingHistory = () => {
   }, [user]);
 
   const getStatusBadge = (status, dateOrDateTime) => {
-    if (!dateOrDateTime) return null;
-    
-    const bookingDate = new Date(dateOrDateTime);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const bookingDateOnly = new Date(bookingDate);
-    bookingDateOnly.setHours(0, 0, 0, 0);
-    
-    const isPast = bookingDateOnly < today;
-    const isToday = bookingDateOnly.getTime() === today.getTime();
-    
+    // Show status badge based on booking status
     if (status === 'cancelled') {
       return (
         <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-semibold flex items-center gap-1">
@@ -63,7 +53,16 @@ const BookingHistory = () => {
       );
     }
     
-    if (isPast) {
+    if (status === 'pending') {
+      return (
+        <span className="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-semibold flex items-center gap-1">
+          <FiClockIcon className="w-3 h-3" />
+          Pending Approval
+        </span>
+      );
+    }
+    
+    if (status === 'completed') {
       return (
         <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-semibold flex items-center gap-1">
           <FiCheckCircle className="w-3 h-3" />
@@ -72,19 +71,56 @@ const BookingHistory = () => {
       );
     }
     
-    if (isToday) {
+    if (status === 'confirmed') {
+      if (!dateOrDateTime) {
+        return (
+          <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold flex items-center gap-1">
+            <FiCheckCircle className="w-3 h-3" />
+            Confirmed
+          </span>
+        );
+      }
+      
+      const bookingDate = new Date(dateOrDateTime);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const bookingDateOnly = new Date(bookingDate);
+      bookingDateOnly.setHours(0, 0, 0, 0);
+      
+      const isPast = bookingDateOnly < today;
+      const isToday = bookingDateOnly.getTime() === today.getTime();
+      
+      if (isPast) {
+        return (
+          <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-semibold flex items-center gap-1">
+            <FiCheckCircle className="w-3 h-3" />
+            Completed
+          </span>
+        );
+      }
+      
+      if (isToday) {
+        return (
+          <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold flex items-center gap-1">
+            <FiClockIcon className="w-3 h-3" />
+            Today
+          </span>
+        );
+      }
+      
       return (
-        <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold flex items-center gap-1">
-          <FiClockIcon className="w-3 h-3" />
-          Today
+        <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold flex items-center gap-1">
+          <FiCheckCircle className="w-3 h-3" />
+          Upcoming
         </span>
       );
     }
     
+    // Default for any other status
     return (
-      <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold flex items-center gap-1">
-        <FiCheckCircle className="w-3 h-3" />
-        Upcoming
+      <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-semibold flex items-center gap-1">
+        <FiClockIcon className="w-3 h-3" />
+        {status || 'Unknown'}
       </span>
     );
   };

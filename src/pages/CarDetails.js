@@ -82,9 +82,9 @@ const CarDetails = () => {
         
         let activeBookings = [];
         if (bookingsResult.bookings) {
-          // Filter only confirmed and pending bookings
+          // Filter only confirmed bookings for calendar blocking (pending bookings don't block)
           activeBookings = bookingsResult.bookings.filter(
-            b => b.status === 'confirmed' || b.status === 'pending'
+            b => b.status === 'confirmed'
           );
           setBookings(activeBookings);
         }

@@ -59,9 +59,9 @@ const Success = () => {
                 <FiCheckCircle className="w-10 h-10 sm:w-12 sm:h-12 text-white" />
               </div>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Booking Confirmed!</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Booking Sent to Manager</h1>
             <p className="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4">
-              Your car booking has been successfully confirmed
+              Your reservation request has been sent to the manager for approval. You will be notified once it's confirmed.
             </p>
             <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-primary-50 rounded-lg text-xs sm:text-sm">
               <span className="text-gray-600">Booking ID:</span>

@@ -103,8 +103,8 @@ const Payment = () => {
         gstPercent: 18, // Default or from company settings
         gst: gst,
         totalAmount: finalTotal,
-        status: 'confirmed',
-        paymentStatus: 'paid',
+        status: 'pending',
+        paymentStatus: 'pending',
         carDetails: {
           name: car.name,
           brand: car.brand,
@@ -299,26 +299,18 @@ const Payment = () => {
               <div className="space-y-2 sm:space-y-3">
                 <button
                   onClick={() => setPaymentMethod('phonepe')}
-                  className={`w-full p-3 sm:p-4 border-2 rounded-xl text-left transition-all ${
-                    paymentMethod === 'phonepe'
-                      ? 'border-primary-600 bg-primary-50 shadow-soft'
-                      : 'border-gray-200 hover:border-primary-300 bg-white'
-                  }`}
+                  disabled
+                  className="w-full p-3 sm:p-4 border-2 rounded-xl text-left transition-all border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed"
                 >
                   <div className="flex items-center gap-3 sm:gap-4">
-                    <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                      paymentMethod === 'phonepe' ? 'border-primary-600' : 'border-gray-300'
-                    }`}>
-                      {paymentMethod === 'phonepe' && (
-                        <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 bg-primary-600 rounded-full" />
-                      )}
+                    <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 border-gray-300 flex items-center justify-center flex-shrink-0">
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-sm sm:text-base text-gray-900">PhonePe</p>
-                      <p className="text-xs sm:text-sm text-gray-500">Pay using PhonePe UPI</p>
+                      <p className="text-xs sm:text-sm text-gray-500">Coming Soon</p>
                     </div>
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-purple-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                      <FiCreditCard className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600" />
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gray-200 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <FiCreditCard className="w-5 h-5 sm:w-6 sm:h-6 text-gray-400" />
                     </div>
                   </div>
                 </button>
@@ -342,14 +334,11 @@ const Payment = () => {
                 </button>
               </div>
 
-              {paymentMethod === 'phonepe' && (
-                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
-                  <p className="text-sm text-blue-800">
-                    <strong>Note:</strong> PhonePe payment integration will be implemented in the future.
-                    For now, this is a demo flow.
-                  </p>
-                </div>
-              )}
+              <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
+                <p className="text-sm text-blue-800">
+                  <strong>Note:</strong> Payment methods are currently disabled. Your reservation will be sent to the manager for approval.
+                </p>
+              </div>
             </Card>
           </div>
 
@@ -387,10 +376,10 @@ const Payment = () => {
                 size="lg"
                 onClick={handlePayment}
                 isLoading={isProcessing}
-                disabled={isProcessing || paymentMethod === 'card' || !hasAllDocuments()}
+                disabled={isProcessing || !hasAllDocuments()}
                 className="gradient-primary text-white shadow-soft mb-3 sm:mb-4 text-sm sm:text-base"
               >
-                {isProcessing ? 'Processing...' : !hasAllDocuments() ? 'Upload Documents First' : `Pay ₹${finalTotal.toFixed(2)}`}
+                {isProcessing ? 'Processing...' : !hasAllDocuments() ? 'Upload Documents First' : `Reserve ₹${finalTotal.toFixed(2)}`}
               </Button>
 
               <div className="p-4 bg-green-50 border border-green-200 rounded-xl">

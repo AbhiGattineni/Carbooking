@@ -112,55 +112,8 @@ export const carsData = [
   }
 ];
 
-// Sample bookings data structure (for date-time range blocking)
-// Bookings now support flexible duration with from/to timestamps
-export const bookingsData = [
-  // Bookings will be added as users make them
-];
-
-/**
- * Add a new booking
- * @param {object} booking - Booking object with all details
- * @returns {string} - Booking ID
- */
-export const addBooking = (booking) => {
-  const newBooking = {
-    id: `BK${Date.now()}`,
-    ...booking,
-    status: 'confirmed',
-    createdAt: new Date().toISOString()
-  };
-  bookingsData.push(newBooking);
-  
-  // Save to localStorage for persistence
-  try {
-    localStorage.setItem('bookings', JSON.stringify(bookingsData));
-  } catch (error) {
-    console.error('Error saving booking to localStorage:', error);
-  }
-  
-  return newBooking.id;
-};
-
-/**
- * Load bookings from localStorage on app start
- */
-export const loadBookingsFromStorage = () => {
-  try {
-    const stored = localStorage.getItem('bookings');
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      // Clear existing and add stored bookings
-      bookingsData.length = 0;
-      bookingsData.push(...parsed);
-    }
-  } catch (error) {
-    console.error('Error loading bookings from localStorage:', error);
-  }
-};
-
-// Load bookings when module is imported
-loadBookingsFromStorage();
+// Bookings data is now fetched from Firebase in real-time
+// No static data or localStorage is used
 
 // ==================== BOOKING CALCULATION FUNCTIONS ====================
 
@@ -304,11 +257,16 @@ export const doDateTimeRangesOverlap = (start1, end1, start2, end2) => {
  * @param {string} excludeBookingId - Booking ID to exclude (for editing)
  * @returns {boolean} - True if available
  */
-export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId = null, bookingsList = null, blocksList = null) => {
-  const bookings = (bookingsList || bookingsData).filter(
+export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId = null, bookingsList = [], blocksList = null) => {
+  if (!bookingsList || !Array.isArray(bookingsList)) {
+    console.warn('isCarAvailable: bookingsList is required and must be an array');
+    return true; // If no bookings provided, assume available
+  }
+  
+  const bookings = bookingsList.filter(
     booking => 
       booking.carId === carId && 
-      (booking.status === 'confirmed' || booking.status === 'pending') &&
+      booking.status === 'confirmed' && // Only confirmed bookings block calendar
       booking.id !== excludeBookingId
   );
   
@@ -336,12 +294,16 @@ export const isCarAvailable = (carId, fromDateTime, toDateTime, excludeBookingId
  * Get all bookings for a specific car on a specific date
  * @param {string} carId - Car ID
  * @param {string} date - Date in YYYY-MM-DD format
- * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
+ * @param {Array} bookingsList - Required array of bookings from Firebase
  * @returns {Array} - Array of bookings
  */
-export const getBookingsForDate = (carId, date, bookingsList = null) => {
-  // Use provided bookings list or fall back to bookingsData
-  const bookings = bookingsList || bookingsData;
+export const getBookingsForDate = (carId, date, bookingsList = []) => {
+  if (!bookingsList || !Array.isArray(bookingsList)) {
+    console.warn('getBookingsForDate: bookingsList is required and must be an array');
+    return [];
+  }
+  
+  const bookings = bookingsList;
   
   // Work entirely in IST timezone
   // Convert target date to IST timestamp for comparison
@@ -354,7 +316,7 @@ export const getBookingsForDate = (carId, date, bookingsList = null) => {
   const nextDayTime = new Date(nextDayIST).getTime();
   
   return bookings.filter(booking => {
-    if (booking.carId !== carId || (booking.status !== 'confirmed' && booking.status !== 'pending')) {
+    if (booking.carId !== carId || booking.status !== 'confirmed') { // Only confirmed bookings block calendar
       return false;
     }
     
@@ -370,11 +332,11 @@ export const getBookingsForDate = (carId, date, bookingsList = null) => {
  * Get blocked hours for a specific date from bookings and car blocks
  * @param {string} carId - Car ID
  * @param {string} date - Date in YYYY-MM-DD format
- * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
+ * @param {Array} bookingsList - Required array of bookings from Firebase
  * @param {Array} blocksList - Optional array of car blocks
  * @returns {Array} - Array of blocked hour ranges [{from: hour, to: hour}]
  */
-export const getBlockedHoursForDate = (carId, date, bookingsList = null, blocksList = null) => {
+export const getBlockedHoursForDate = (carId, date, bookingsList = [], blocksList = null) => {
   const bookings = getBookingsForDate(carId, date, bookingsList);
   const blockedRanges = [];
   
@@ -493,10 +455,11 @@ export const getBlockedHoursForDate = (carId, date, bookingsList = null, blocksL
  * Check if a specific date has any availability
  * @param {string} carId - Car ID
  * @param {string} date - Date in YYYY-MM-DD format
- * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
+ * @param {Array} bookingsList - Required array of bookings from Firebase
+ * @param {Array} blocksList - Optional array of car blocks
  * @returns {boolean} - True if date has any availability
  */
-export const hasAvailabilityOnDate = (carId, date, bookingsList = null, blocksList = null) => {
+export const hasAvailabilityOnDate = (carId, date, bookingsList = [], blocksList = null) => {
   const blockedRanges = getBlockedHoursForDate(carId, date, bookingsList, blocksList);
   
   // If no bookings, date is available
@@ -538,10 +501,11 @@ export const hasAvailabilityOnDate = (carId, date, bookingsList = null, blocksLi
  * Get availability status for a date
  * @param {string} carId - Car ID
  * @param {string} date - Date in YYYY-MM-DD format
- * @param {Array} bookingsList - Optional array of bookings (if not provided, uses bookingsData)
+ * @param {Array} bookingsList - Required array of bookings from Firebase
+ * @param {Array} blocksList - Optional array of car blocks
  * @returns {string} - 'available', 'partial', or 'unavailable'
  */
-export const getDateAvailabilityStatus = (carId, date, bookingsList = null, blocksList = null) => {
+export const getDateAvailabilityStatus = (carId, date, bookingsList = [], blocksList = null) => {
   const blockedRanges = getBlockedHoursForDate(carId, date, bookingsList, blocksList);
   
   if (blockedRanges.length === 0) {

@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { FiSave, FiX, FiUpload, FiCheck, FiAlertCircle } from 'react-icons/fi';
 import { AdminLayout } from '../../components/layout';
 import { Card, Button, Loading } from '../../components/common';
-import { createCompany, isSlugAvailable } from '../../firebase/companies';
+import { createCompany, updateCompany, getCompanyById, isSlugAvailable } from '../../firebase/companies';
 import { uploadCompanyLogo } from '../../firebase/storage';
 import { useAuth } from '../../context/AuthContext';
 
@@ -11,11 +11,16 @@ const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 
 const CompanyOnboard = () => {
   const navigate = useNavigate();
+  const { id } = useParams();
   const { user } = useAuth();
+  const isEditMode = !!id;
   const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(isEditMode);
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState(null);
+  const [existingLogo, setExistingLogo] = useState(null);
   const [slugStatus, setSlugStatus] = useState({ checking: false, available: null });
+  const logoInputRef = React.useRef(null);
   
   const [formData, setFormData] = useState({
     // Basic Info
@@ -58,6 +63,55 @@ const CompanyOnboard = () => {
 
   const [errors, setErrors] = useState({});
 
+  // Load company data if in edit mode
+  useEffect(() => {
+    if (isEditMode && id) {
+      loadCompany();
+    }
+  }, [id, isEditMode]);
+
+  const loadCompany = async () => {
+    setPageLoading(true);
+    try {
+      const result = await getCompanyById(id);
+      if (result.company) {
+        const company = result.company;
+        setFormData({
+          name: company.name || '',
+          slug: company.slug || '',
+          description: company.description || '',
+          location: company.location || '',
+          serviceAreas: company.serviceAreas && company.serviceAreas.length > 0 ? company.serviceAreas : [''],
+          phone: company.phone || '',
+          email: company.email || '',
+          whatsapp: company.whatsapp || '',
+          gstNumber: company.gstNumber || '',
+          operatingHours: company.operatingHours || {
+            open: '09:00',
+            close: '21:00',
+            closedDays: []
+          },
+          termsAndConditions: company.termsAndConditions || '',
+          cancellationPolicy: company.cancellationPolicy || '',
+          serviceChargePercent: company.serviceChargePercent || 5,
+          serviceChargeEnabled: company.serviceChargeEnabled !== undefined ? company.serviceChargeEnabled : true,
+          gstPercent: company.gstPercent || 18,
+          gstEnabled: company.gstEnabled !== undefined ? company.gstEnabled : true,
+          status: company.status || 'active'
+        });
+        if (company.logo) {
+          setExistingLogo(company.logo);
+          setLogoPreview(company.logo);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading company:', error);
+      setErrors({ submit: 'Failed to load company data.' });
+    } finally {
+      setPageLoading(false);
+    }
+  };
+
   // Handle input change
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -84,8 +138,10 @@ const CompanyOnboard = () => {
     }
   };
 
-  // Handle slug change with availability check
+  // Handle slug change with availability check (skip check in edit mode if slug hasn't changed)
   const handleSlugChange = async (e) => {
+    if (isEditMode) return; // Slug cannot be changed in edit mode
+    
     const value = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
     setFormData(prev => ({ ...prev, slug: value }));
     
@@ -211,45 +267,97 @@ const CompanyOnboard = () => {
     setLoading(true);
     
     try {
-      // First create company to get ID
-      const companyData = {
-        ...domFormData,
-        serviceAreas: domFormData.serviceAreas.filter(area => area.trim()),
-        createdBy: user?.uid
-      };
+      let logoUrl = existingLogo; // Keep existing logo if no new file uploaded
       
-      // Upload logo if provided
+      // Upload logo if a new file is provided
       if (logoFile) {
-        // Create a temporary ID for the upload path
-        const tempId = Date.now().toString();
-        const logoResult = await uploadCompanyLogo(logoFile, tempId);
+        const companyIdForUpload = isEditMode ? id : Date.now().toString(); // Use actual ID if editing, temp ID if creating
+        const logoResult = await uploadCompanyLogo(logoFile, companyIdForUpload);
         if (logoResult.url) {
-          companyData.logo = logoResult.url;
+          logoUrl = logoResult.url;
+        } else if (logoResult.error) {
+          setErrors({ submit: `Failed to upload logo: ${logoResult.error}` });
+          setLoading(false);
+          return;
         }
       }
       
-      const result = await createCompany(companyData);
-      
-      if (result.error) {
-        setErrors({ submit: result.error });
-        setLoading(false);
-        return;
+      if (isEditMode) {
+        // Update existing company
+        const updateData = {
+          ...domFormData,
+          serviceAreas: domFormData.serviceAreas.filter(area => area.trim()),
+        };
+        
+        if (logoUrl) {
+          updateData.logo = logoUrl;
+        }
+        
+        const result = await updateCompany(id, updateData);
+        
+        if (result.error) {
+          setErrors({ submit: result.error });
+          setLoading(false);
+          return;
+        }
+        
+        // Success - redirect to company list
+        navigate('/admin/companies', { 
+          state: { message: `Company "${domFormData.name}" updated successfully!` }
+        });
+      } else {
+        // Create new company
+        const companyData = {
+          ...domFormData,
+          serviceAreas: domFormData.serviceAreas.filter(area => area.trim()),
+          createdBy: user?.uid
+        };
+        
+        if (logoUrl) {
+          companyData.logo = logoUrl;
+        }
+        
+        const result = await createCompany(companyData);
+        
+        if (result.error) {
+          setErrors({ submit: result.error });
+          setLoading(false);
+          return;
+        }
+        
+        // If logo was uploaded with temp ID, re-upload with actual company ID
+        if (logoFile && result.id) {
+          const logoResult = await uploadCompanyLogo(logoFile, result.id);
+          if (logoResult.url) {
+            await updateCompany(result.id, { logo: logoResult.url });
+          }
+        }
+        
+        // Success - redirect to company list
+        navigate('/admin/companies', { 
+          state: { message: `Company "${domFormData.name}" created successfully!` }
+        });
       }
       
-      // Success - redirect to company list
-      navigate('/admin/companies', { 
-        state: { message: `Company "${domFormData.name}" created successfully!` }
-      });
-      
     } catch (error) {
-      console.error('Error creating company:', error);
-      setErrors({ submit: 'Failed to create company. Please try again.' });
+      console.error(`Error ${isEditMode ? 'updating' : 'creating'} company:`, error);
+      setErrors({ submit: `Failed to ${isEditMode ? 'update' : 'create'} company. Please try again.` });
       setLoading(false);
     }
   };
 
+  if (pageLoading) {
+    return (
+      <AdminLayout title={isEditMode ? "Edit Company" : "Add New Company"}>
+        <div className="flex items-center justify-center h-64">
+          <Loading />
+        </div>
+      </AdminLayout>
+    );
+  }
+
   return (
-    <AdminLayout title="Add New Company">
+    <AdminLayout title={isEditMode ? "Edit Company" : "Add New Company"}>
       <form onSubmit={handleSubmit}>
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Submit Error */}
@@ -277,19 +385,38 @@ const CompanyOnboard = () => {
                     <FiUpload className="text-gray-400" size={24} />
                   )}
                 </div>
-                <div>
+                <div className="flex-1">
                   <input
+                    ref={logoInputRef}
                     type="file"
                     id="logo"
                     accept="image/*"
                     onChange={handleLogoChange}
                     className="hidden"
                   />
-                  <label htmlFor="logo">
-                    <Button type="button" variant="outline" size="sm" as="span">
-                      Upload Logo
-                    </Button>
-                  </label>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    {logoPreview ? 'Change Logo' : 'Upload Logo'}
+                  </Button>
+                  {logoFile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLogoFile(null);
+                        setLogoPreview(existingLogo || null);
+                        if (logoInputRef.current) {
+                          logoInputRef.current.value = '';
+                        }
+                      }}
+                      className="ml-2 text-sm text-red-600 hover:text-red-700"
+                    >
+                      Cancel
+                    </button>
+                  )}
                   <p className="text-xs text-gray-500 mt-1">PNG, JPG up to 5MB</p>
                 </div>
               </div>
@@ -324,9 +451,10 @@ const CompanyOnboard = () => {
                     value={formData.slug}
                     onChange={handleSlugChange}
                     placeholder="e.g., abc-rentals"
+                    disabled={isEditMode}
                     className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent pr-10 ${
                       errors.slug ? 'border-red-500' : 'border-gray-300'
-                    }`}
+                    } ${isEditMode ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                   />
                   {slugStatus.checking && (
                     <div className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -651,7 +779,7 @@ const CompanyOnboard = () => {
               className="flex items-center gap-2"
             >
               {loading ? <Loading size="sm" /> : <FiSave size={18} />}
-              Create Company
+              {isEditMode ? 'Update Company Details' : 'Create Company'}
             </Button>
           </div>
         </div>
