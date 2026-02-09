@@ -45,21 +45,30 @@ const Home = () => {
   }, [activeCompanyId, isMainSite, tenantLoading, companies]);
 
   const loadCompanyCars = async (companyIdToLoad) => {
+    console.log('[Home] loadCompanyCars - Starting to load cars for company:', companyIdToLoad);
     setLoading(true);
     try {
+      console.log('[Home] loadCompanyCars - Calling getCarsByCompany...');
       const result = await getCarsByCompany(companyIdToLoad);
+      console.log('[Home] loadCompanyCars - Result received:', result);
+      console.log('[Home] loadCompanyCars - Cars count:', result.cars?.length || 0);
+      
       if (result.cars) {
         // Only show company's cars from Firebase - no static fallback
+        console.log('[Home] loadCompanyCars - Setting cars:', result.cars.map(c => c.name));
         setCars(result.cars);
       } else {
         // If error or no cars, show empty state
+        console.log('[Home] loadCompanyCars - No cars found or error:', result.error);
         setCars([]);
       }
     } catch (error) {
-      console.error('Error loading cars:', error);
+      console.error('[Home] loadCompanyCars - Error loading cars:', error);
+      console.error('[Home] loadCompanyCars - Error stack:', error.stack);
       // Show empty state on error - don't mix static demo data
       setCars([]);
     } finally {
+      console.log('[Home] loadCompanyCars - Loading complete');
       setLoading(false);
     }
   };
@@ -68,26 +77,47 @@ const Home = () => {
     const hostname = window.location.hostname;
     const port = window.location.port;
     
+    console.log('[Home] getCompanyUrl - Current hostname:', hostname);
+    console.log('[Home] getCompanyUrl - Current port:', port);
+    console.log('[Home] getCompanyUrl - Company slug:', slug);
+    
     if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
-      return `http://${slug}.localhost:${port || '3000'}`;
+      const url = `http://${slug}.localhost:${port || '3000'}`;
+      console.log('[Home] getCompanyUrl - Local development URL:', url);
+      return url;
     }
     
-    return `https://${slug}.carbooking.com`;
+    // Detect the base domain from current hostname
+    const baseDomain = hostname.includes('satyasreeman.com') 
+      ? 'satyasreeman.com' 
+      : hostname.includes('rentsacar.com')
+      ? 'rentsacar.com'
+      : 'carbooking.com';
+    
+    const url = `https://${slug}.${baseDomain}`;
+    console.log('[Home] getCompanyUrl - Production URL:', url);
+    console.log('[Home] getCompanyUrl - Detected base domain:', baseDomain);
+    return url;
   };
 
   // Handle company selection from modal
   const handleCompanySelect = (selectedCompanyData) => {
+    console.log('[Home] handleCompanySelect - Company selected:', selectedCompanyData);
+    
     if (!selectedCompanyData?.slug) {
-      console.error('Invalid company data:', selectedCompanyData);
+      console.error('[Home] handleCompanySelect - Invalid company data:', selectedCompanyData);
       return;
     }
     
     // Navigate immediately to the company's subdomain
     // This will cause a full page reload, so no need to update state
     const targetUrl = getCompanyUrl(selectedCompanyData.slug);
+    console.log('[Home] handleCompanySelect - Navigating to:', targetUrl);
+    console.log('[Home] handleCompanySelect - Current URL:', window.location.href);
     
     // Use window.location.replace to ensure navigation happens
     // and prevent back button from going to the modal state
+    console.log('[Home] handleCompanySelect - Executing window.location.replace');
     window.location.replace(targetUrl);
   };
 

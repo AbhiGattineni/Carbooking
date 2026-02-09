@@ -22,8 +22,12 @@ const CompanySelectModal = ({ companies, isOpen, onClose, onSelect }) => {
   });
 
   const handleSelect = (company) => {
+    console.log('[CompanySelectModal] handleSelect - Company clicked:', company);
+    console.log('[CompanySelectModal] handleSelect - onSelect callback exists:', !!onSelect);
+    
     if (onSelect) {
       // If onSelect callback is provided, use it (no redirect)
+      console.log('[CompanySelectModal] handleSelect - Using onSelect callback');
       onSelect(company);
       return;
     }
@@ -32,12 +36,26 @@ const CompanySelectModal = ({ companies, isOpen, onClose, onSelect }) => {
     const hostname = window.location.hostname;
     const port = window.location.port;
     
+    console.log('[CompanySelectModal] handleSelect - Current hostname:', hostname);
+    console.log('[CompanySelectModal] handleSelect - Current port:', port);
+    console.log('[CompanySelectModal] handleSelect - Company slug:', company.slug);
+    
     if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
       // Local development
-      window.location.href = `http://${company.slug}.localhost:${port || '3000'}`;
+      const url = `http://${company.slug}.localhost:${port || '3000'}`;
+      console.log('[CompanySelectModal] handleSelect - Local development, navigating to:', url);
+      window.location.href = url;
     } else {
-      // Production
-      window.location.href = `https://${company.slug}.carbooking.com`;
+      // Production - detect base domain
+      const baseDomain = hostname.includes('satyasreeman.com') 
+        ? 'satyasreeman.com' 
+        : hostname.includes('rentsacar.com')
+        ? 'rentsacar.com'
+        : 'carbooking.com';
+      const url = `https://${company.slug}.${baseDomain}`;
+      console.log('[CompanySelectModal] handleSelect - Production, detected base domain:', baseDomain);
+      console.log('[CompanySelectModal] handleSelect - Navigating to:', url);
+      window.location.href = url;
     }
   };
 

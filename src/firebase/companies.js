@@ -18,24 +18,39 @@ const COLLECTION_NAME = 'companies';
 
 // Get company by slug (for tenant resolution)
 export const getCompanyBySlug = async (slug) => {
+  console.log('[Firebase] getCompanyBySlug - Searching for slug:', slug);
   try {
+    const normalizedSlug = slug.toLowerCase();
+    console.log('[Firebase] getCompanyBySlug - Normalized slug:', normalizedSlug);
+    
     const q = query(
       collection(db, COLLECTION_NAME),
-      where('slug', '==', slug.toLowerCase())
+      where('slug', '==', normalizedSlug)
     );
+    console.log('[Firebase] getCompanyBySlug - Query created, executing...');
+    
     const querySnapshot = await getDocs(q);
+    console.log('[Firebase] getCompanyBySlug - Query result - empty:', querySnapshot.empty);
+    console.log('[Firebase] getCompanyBySlug - Query result - docs count:', querySnapshot.docs.length);
     
     if (querySnapshot.empty) {
+      console.log('[Firebase] getCompanyBySlug - No company found for slug:', normalizedSlug);
       return { company: null, error: null };
     }
     
     const doc = querySnapshot.docs[0];
+    const companyData = { id: doc.id, ...doc.data() };
+    console.log('[Firebase] getCompanyBySlug - Company found:', companyData.name, 'ID:', companyData.id);
+    console.log('[Firebase] getCompanyBySlug - Company status:', companyData.status);
     return { 
-      company: { id: doc.id, ...doc.data() }, 
+      company: companyData, 
       error: null 
     };
   } catch (error) {
-    console.error('Error getting company by slug:', error);
+    console.error('[Firebase] getCompanyBySlug - Error getting company by slug:', error);
+    console.error('[Firebase] getCompanyBySlug - Error code:', error.code);
+    console.error('[Firebase] getCompanyBySlug - Error message:', error.message);
+    console.error('[Firebase] getCompanyBySlug - Error stack:', error.stack);
     return { company: null, error: error.message };
   }
 };
