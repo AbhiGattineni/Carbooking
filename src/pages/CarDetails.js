@@ -15,11 +15,13 @@ import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import HourlyView from '../components/HourlyView';
 import { getCarById, getCarBlocks } from '../firebase/cars';
 import { getBookingsByCar } from '../firebase/bookings';
+import { getCompanyById } from '../firebase/companies';
 
 const CarDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [car, setCar] = useState(null);
+  const [company, setCompany] = useState(null);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [bookings, setBookings] = useState([]);
@@ -67,7 +69,7 @@ const CarDetails = () => {
       }
     }
 
-    // Load car, bookings, and blocks from Firebase
+    // Load car, company, bookings, and blocks from Firebase
     const loadCar = async () => {
       try {
         const [carResult, bookingsResult, blocksResult] = await Promise.all([
@@ -78,6 +80,14 @@ const CarDetails = () => {
         
         if (carResult.car) {
           setCar(carResult.car);
+          
+          // Load company pricing configuration
+          if (carResult.car.companyId) {
+            const companyResult = await getCompanyById(carResult.car.companyId);
+            if (companyResult.company) {
+              setCompany(companyResult.company);
+            }
+          }
         }
         
         let activeBookings = [];
@@ -222,6 +232,12 @@ const CarDetails = () => {
       
       const bookingData = {
         car,
+        company: company ? {
+          serviceChargePercent: company.serviceChargePercent || 0,
+          serviceChargeEnabled: company.serviceChargeEnabled !== false,
+          gstPercent: company.gstPercent || 0,
+          gstEnabled: company.gstEnabled !== false
+        } : null,
         fromDateTime,
         toDateTime,
         duration: formatDuration(duration),

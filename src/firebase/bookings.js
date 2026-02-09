@@ -8,7 +8,9 @@ import {
   where,
   orderBy,
   getDoc,
-  serverTimestamp
+  serverTimestamp,
+  arrayUnion,
+  arrayRemove
 } from 'firebase/firestore';
 import { db } from './config';
 
@@ -202,6 +204,84 @@ export const updateBooking = async (bookingId, data) => {
     return { error: null };
   } catch (error) {
     console.error('Error updating booking:', error);
+    return { error: error.message };
+  }
+};
+
+// Add booking image
+export const addBookingImage = async (bookingId, imageData) => {
+  try {
+    const docRef = doc(db, COLLECTION_NAME, bookingId);
+    const docSnap = await getDoc(docRef);
+    
+    if (!docSnap.exists()) {
+      return { error: 'Booking not found' };
+    }
+    
+    const booking = docSnap.data();
+    const imageType = imageData.type; // 'before-ride' | 'after-ride'
+    const imagesField = imageType === 'before-ride' ? 'beforeRide' : 'afterRide';
+    
+    // Get existing images array
+    const existingImages = booking.images?.[imagesField] || [];
+    
+    // Check limit (15 images max per type)
+    if (existingImages.length >= 15) {
+      return { error: 'Maximum 15 images allowed per section' };
+    }
+    
+    // Add new image to array
+    const updatedImages = [...existingImages, imageData];
+    
+    // Update booking with new images array
+    await updateDoc(docRef, {
+      [`images.${imagesField}`]: updatedImages,
+      updatedAt: serverTimestamp()
+    });
+    
+    return { error: null };
+  } catch (error) {
+    console.error('Error adding booking image:', error);
+    return { error: error.message };
+  }
+};
+
+// Delete booking image
+export const deleteBookingImage = async (bookingId, imageId, imageType, imagePath) => {
+  try {
+    const docRef = doc(db, COLLECTION_NAME, bookingId);
+    const docSnap = await getDoc(docRef);
+    
+    if (!docSnap.exists()) {
+      return { error: 'Booking not found' };
+    }
+    
+    const booking = docSnap.data();
+    const imagesField = imageType === 'before-ride' ? 'beforeRide' : 'afterRide';
+    const existingImages = booking.images?.[imagesField] || [];
+    
+    // Find the image to get its path if not provided
+    const imageToDelete = existingImages.find(img => img.id === imageId);
+    const pathToDelete = imagePath || imageToDelete?.path;
+    
+    // Remove image from array
+    const updatedImages = existingImages.filter(img => img.id !== imageId);
+    
+    // Update booking
+    await updateDoc(docRef, {
+      [`images.${imagesField}`]: updatedImages,
+      updatedAt: serverTimestamp()
+    });
+    
+    // Delete from storage if path provided
+    if (pathToDelete) {
+      const { deleteImage } = await import('./storage');
+      await deleteImage(pathToDelete);
+    }
+    
+    return { error: null };
+  } catch (error) {
+    console.error('Error deleting booking image:', error);
     return { error: error.message };
   }
 };

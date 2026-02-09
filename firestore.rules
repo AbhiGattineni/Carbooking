@@ -57,8 +57,11 @@ service cloud.firestore {
       allow read: if true;
       // Signed in users can create bookings
       allow create: if isSignedIn();
-      // Admins and managers can update bookings (for cancellation, status changes)
-      allow update: if isAdmin() || isManager(resource.data.companyId);
+      // Users can update their own bookings (for adding images)
+      // Admins and managers can update bookings (for cancellation, status changes, adding images)
+      allow update: if isAdmin() || 
+        isManager(resource.data.companyId) || 
+        (isSignedIn() && resource.data.userId == request.auth.uid);
       // Only admins can delete bookings
       allow delete: if isAdmin();
     }

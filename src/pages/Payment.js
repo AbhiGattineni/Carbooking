@@ -98,10 +98,12 @@ const Payment = () => {
         durationHours: durationHours,
         costBreakdown: costBreakdown,
         subtotal: subtotal,
-        serviceChargePercent: 5, // Default or from company settings
+        serviceChargePercent: serviceChargePercent,
         serviceCharge: serviceCharge,
-        gstPercent: 18, // Default or from company settings
+        serviceChargeEnabled: serviceChargeEnabled,
+        gstPercent: gstPercent,
         gst: gst,
+        gstEnabled: gstEnabled,
         totalAmount: finalTotal,
         status: 'pending',
         paymentStatus: 'pending',
@@ -157,12 +159,25 @@ const Payment = () => {
     return <Loading fullScreen text="Loading payment details..." />;
   }
 
-  const { car, fromDateTime, toDateTime, duration, durationHours, costBreakdown, totalAmount } = bookingData;
+  const { car, company, fromDateTime, toDateTime, duration, durationHours, costBreakdown, totalAmount } = bookingData;
 
   const subtotal = totalAmount || 0;
-  const gst = subtotal * 0.18;
-  const serviceCharge = 200;
-  const finalTotal = subtotal + gst + serviceCharge;
+  
+  // Get pricing configuration from company (or use defaults if not available)
+  const serviceChargePercent = company?.serviceChargePercent || 0;
+  const serviceChargeEnabled = company?.serviceChargeEnabled !== false; // Default to true if not set
+  const gstPercent = company?.gstPercent || 0;
+  const gstEnabled = company?.gstEnabled !== false; // Default to true if not set
+  
+  // Calculate charges only if enabled
+  const serviceCharge = serviceChargeEnabled && serviceChargePercent > 0 
+    ? (subtotal * serviceChargePercent / 100) 
+    : 0;
+  const gst = gstEnabled && gstPercent > 0 
+    ? (subtotal * gstPercent / 100) 
+    : 0;
+  
+  const finalTotal = subtotal + serviceCharge + gst;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -352,14 +367,18 @@ const Payment = () => {
                   <span className="text-gray-600">Subtotal</span>
                   <span className="font-medium text-gray-900">₹{subtotal.toLocaleString()}</span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">GST (18%)</span>
-                  <span className="font-medium text-gray-900">₹{gst.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Service Charge</span>
-                  <span className="font-medium text-gray-900">₹{serviceCharge.toLocaleString()}</span>
-                </div>
+                {gstEnabled && gstPercent > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">GST ({gstPercent}%)</span>
+                    <span className="font-medium text-gray-900">₹{gst.toFixed(2)}</span>
+                  </div>
+                )}
+                {serviceChargeEnabled && serviceChargePercent > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Service Charge ({serviceChargePercent}%)</span>
+                    <span className="font-medium text-gray-900">₹{serviceCharge.toFixed(2)}</span>
+                  </div>
+                )}
               </div>
 
               <div className="border-t border-gray-200 pt-3 sm:pt-4 mb-4 sm:mb-6">

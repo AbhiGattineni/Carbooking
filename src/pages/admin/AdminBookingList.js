@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { FiCalendar, FiFilter, FiSearch, FiTruck, FiUser, FiDollarSign, FiCheck, FiX } from 'react-icons/fi';
+import { FiCalendar, FiFilter, FiSearch, FiTruck, FiUser, FiDollarSign, FiCheck, FiX, FiImage } from 'react-icons/fi';
 import { AdminLayout } from '../../components/layout';
 import { Card, Loading, Button, AlertModal, ConfirmDialog } from '../../components/common';
 import { getAllBookings, updateBooking, cancelBooking } from '../../firebase/bookings';
 import { getAllCompanies } from '../../firebase/companies';
+import BookingImageGallery from '../../components/BookingImageGallery';
 
 const AdminBookingList = () => {
   const [loading, setLoading] = useState(true);
@@ -372,6 +373,42 @@ const AdminBookingList = () => {
                       {getCompanyName(booking.companyId)}
                     </span>
                   </div>
+
+                  {/* Car Images Section */}
+                  {(booking.images?.beforeRide?.length > 0 || booking.images?.afterRide?.length > 0) && (
+                    <div className="pt-4 border-t border-gray-200 mt-4">
+                      <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2 mb-3">
+                        <FiImage size={16} />
+                        Car Images
+                      </h4>
+
+                      {/* Before Ride Images */}
+                      {booking.images?.beforeRide && booking.images.beforeRide.length > 0 && (
+                        <div className="mb-4">
+                          <BookingImageGallery
+                            images={booking.images.beforeRide}
+                            imageType="before-ride"
+                            currentUserId={null}
+                            onDelete={null}
+                            canDelete={false}
+                          />
+                        </div>
+                      )}
+
+                      {/* After Ride Images */}
+                      {booking.images?.afterRide && booking.images.afterRide.length > 0 && (
+                        <div className="mb-4">
+                          <BookingImageGallery
+                            images={booking.images.afterRide}
+                            imageType="after-ride"
+                            currentUserId={null}
+                            onDelete={null}
+                            canDelete={false}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Amount */}

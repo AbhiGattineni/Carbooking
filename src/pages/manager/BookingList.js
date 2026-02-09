@@ -2,16 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   FiSearch, FiCalendar, FiClock, FiDollarSign, FiUser,
-  FiEdit2, FiX, FiCheck, FiAlertCircle, FiPlus, FiShield, FiCheckCircle, FiEye
+  FiEdit2, FiX, FiCheck, FiAlertCircle, FiPlus, FiShield, FiCheckCircle, FiEye, FiImage, FiChevronDown, FiChevronUp
 } from 'react-icons/fi';
 import { ManagerLayout } from '../../components/layout';
 import { Card, Button, Loading, AlertModal, ConfirmDialog, Modal } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { getBookingsByCompany, updateBooking, cancelBooking, createBooking } from '../../firebase/bookings';
+import { getBookingsByCompany, updateBooking, cancelBooking, createBooking, getBookingById, deleteBookingImage } from '../../firebase/bookings';
 import { getCarsByCompany } from '../../firebase/cars';
 import { formatDateTime } from '../../data/carsData';
 import { getUserById, updateUserProfile } from '../../firebase/users';
 import { getCompanyById } from '../../firebase/companies';
+import BookingImageUpload from '../../components/BookingImageUpload';
+import BookingImageGallery from '../../components/BookingImageGallery';
 
 const BookingList = () => {
   const { managerCompanyId, user, userProfile } = useAuth();
@@ -45,6 +47,9 @@ const BookingList = () => {
   const [cancelReason, setCancelReason] = useState('');
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState(null);
+  const [showCompleteModal, setShowCompleteModal] = useState(false);
+  const [bookingToComplete, setBookingToComplete] = useState(null);
+  const [expandedBooking, setExpandedBooking] = useState(null);
 
   useEffect(() => {
     if (managerCompanyId) {
@@ -86,6 +91,15 @@ const BookingList = () => {
 
   // Handle status update
   const handleStatusUpdate = (bookingId, newStatus) => {
+    // If marking as completed, show modal for image upload
+    if (newStatus === 'completed') {
+      const booking = bookings.find(b => b.id === bookingId);
+      setBookingToComplete(booking);
+      setShowCompleteModal(true);
+      return;
+    }
+
+    // For other status updates, use confirm dialog
     setConfirmDialog({
       isOpen: true,
       title: 'Change Booking Status',
@@ -121,6 +135,85 @@ const BookingList = () => {
         }
       }
     });
+  };
+
+  // Handle complete booking (with optional image upload)
+  const handleCompleteBooking = async (skipImages = false) => {
+    if (!bookingToComplete) return;
+
+    try {
+      const result = await updateBooking(bookingToComplete.id, { status: 'completed' });
+      if (result.error) {
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Update Failed',
+          message: result.error || 'Failed to complete booking. Please try again.'
+        });
+      } else {
+        setAlert({
+          isOpen: true,
+          type: 'success',
+          title: 'Booking Completed',
+          message: 'Booking has been marked as completed.'
+        });
+        setShowCompleteModal(false);
+        setBookingToComplete(null);
+        loadData();
+      }
+    } catch (error) {
+      console.error('Error completing booking:', error);
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Update Failed',
+        message: 'An error occurred. Please try again.'
+      });
+    }
+  };
+
+  const handleImageUploadComplete = async (bookingId) => {
+    // Reload the specific booking to get updated images
+    try {
+      const result = await getBookingById(bookingId);
+      if (result.booking) {
+        setBookings(prev => prev.map(b => 
+          b.id === bookingId ? { ...b, ...result.booking } : b
+        ));
+        // Also update bookingToComplete if it's the same
+        if (bookingToComplete && bookingToComplete.id === bookingId) {
+          setBookingToComplete(result.booking);
+        }
+      }
+    } catch (error) {
+      console.error('Error reloading booking:', error);
+    }
+  };
+
+  const handleImageDelete = async (bookingId, imageId, imageType, imagePath) => {
+    try {
+      const result = await deleteBookingImage(bookingId, imageId, imageType, imagePath);
+      if (result.error) {
+        setAlert({
+          isOpen: true,
+          type: 'error',
+          title: 'Delete Failed',
+          message: result.error || 'Failed to delete image. Please try again.'
+        });
+        return;
+      }
+      
+      // Reload booking
+      await handleImageUploadComplete(bookingId);
+    } catch (error) {
+      console.error('Error deleting image:', error);
+      setAlert({
+        isOpen: true,
+        type: 'error',
+        title: 'Delete Failed',
+        message: 'Failed to delete image. Please try again.'
+      });
+    }
   };
 
   // Handle view documents
@@ -804,6 +897,82 @@ const BookingList = () => {
                   {booking.notes && (
                     <p className="text-sm text-gray-600 italic">Note: {booking.notes}</p>
                   )}
+
+                  {/* Car Images Section */}
+                  {(booking.images?.beforeRide?.length > 0 || booking.images?.afterRide?.length > 0 || (booking.status === 'confirmed' || booking.status === 'completed')) && (
+                    <div className="pt-4 border-t border-gray-200 mt-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                          <FiImage size={16} />
+                          Car Images
+                        </h4>
+                        <button
+                          onClick={() => setExpandedBooking(expandedBooking === booking.id ? null : booking.id)}
+                          className="text-primary-600 hover:text-primary-700 p-1 rounded transition-colors"
+                          title={expandedBooking === booking.id ? 'Hide Images' : 'View Images'}
+                        >
+                          {expandedBooking === booking.id ? (
+                            <FiChevronUp size={18} />
+                          ) : (
+                            <FiChevronDown size={18} />
+                          )}
+                        </button>
+                      </div>
+
+                      {/* Show images only when expanded */}
+                      {expandedBooking === booking.id && (
+                        <>
+                          {/* Before Ride Images (User uploaded) */}
+                          {booking.images?.beforeRide && booking.images.beforeRide.length > 0 && (
+                            <div className="mb-4">
+                              <BookingImageGallery
+                                images={booking.images.beforeRide}
+                                imageType="before-ride"
+                                currentUserId={user?.uid}
+                                onDelete={null}
+                                canDelete={false}
+                              />
+                            </div>
+                          )}
+
+                          {/* After Ride Images (Manager uploaded) */}
+                          {booking.images?.afterRide && booking.images.afterRide.length > 0 && (
+                            <div className="mb-4">
+                              <BookingImageGallery
+                                images={booking.images.afterRide}
+                                imageType="after-ride"
+                                currentUserId={user?.uid}
+                                onDelete={(imageId, imageType, imagePath) => handleImageDelete(booking.id, imageId, imageType, imagePath)}
+                                canDelete={true}
+                              />
+                            </div>
+                          )}
+
+                          {/* Upload Section (for confirmed or completed bookings) */}
+                          {(booking.status === 'confirmed' || booking.status === 'completed') && (
+                            <div className="space-y-6 mt-4">
+                              <div className="p-4 bg-gray-50 rounded-lg">
+                                <h5 className="text-sm font-medium text-gray-900 mb-3">After Ride Images</h5>
+                                <p className="text-xs text-gray-600 mb-3">
+                                  Upload images of the car after the ride to document any damages or conditions.
+                                </p>
+                                <BookingImageUpload
+                                  bookingId={booking.id}
+                                  imageType="after-ride"
+                                  currentImages={booking.images?.afterRide || []}
+                                  currentUserId={user?.uid}
+                                  currentUserName={userProfile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Manager'}
+                                  onUploadComplete={() => handleImageUploadComplete(booking.id)}
+                                  onDelete={(imageId, imageType, imagePath) => handleImageDelete(booking.id, imageId, imageType, imagePath)}
+                                  maxImages={15}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
                 
                 <div className="flex flex-col gap-2">
@@ -1045,6 +1214,72 @@ const BookingList = () => {
         message={confirmDialog.message}
         type={confirmDialog.type}
       />
+
+      {/* Complete Booking Modal with Image Upload */}
+      {showCompleteModal && bookingToComplete && (
+        <Modal
+          isOpen={showCompleteModal}
+          onClose={() => {
+            setShowCompleteModal(false);
+            setBookingToComplete(null);
+          }}
+          title="Complete Booking"
+          size="large"
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Before marking this booking as completed, you can upload images of the car after the ride to document any damages or conditions.
+            </p>
+
+            {/* Existing After Ride Images */}
+            {bookingToComplete.images?.afterRide && bookingToComplete.images.afterRide.length > 0 && (
+              <div>
+                <BookingImageGallery
+                  images={bookingToComplete.images.afterRide}
+                  imageType="after-ride"
+                  currentUserId={user?.uid}
+                  onDelete={(imageId, imageType, imagePath) => handleImageDelete(bookingToComplete.id, imageId, imageType, imagePath)}
+                  canDelete={true}
+                />
+              </div>
+            )}
+
+            {/* Image Upload Section */}
+            <div className="p-4 bg-gray-50 rounded-lg">
+              <BookingImageUpload
+                bookingId={bookingToComplete.id}
+                imageType="after-ride"
+                currentImages={bookingToComplete.images?.afterRide || []}
+                currentUserId={user?.uid}
+                currentUserName={userProfile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Manager'}
+                onUploadComplete={() => handleImageUploadComplete(bookingToComplete.id)}
+                onDelete={(imageId, imageType, imagePath) => handleImageDelete(bookingToComplete.id, imageId, imageType, imagePath)}
+                maxImages={15}
+              />
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-end gap-3 pt-4 border-t">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowCompleteModal(false);
+                  setBookingToComplete(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => handleCompleteBooking(true)}
+                className="flex items-center gap-2"
+              >
+                <FiCheck size={16} />
+                Skip & Mark Complete
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {/* Cancel Booking Dialog */}
       <Modal

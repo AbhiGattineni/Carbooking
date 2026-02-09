@@ -133,6 +133,13 @@ export const uploadUserDocument = async (file, userId, documentType) => {
   return await uploadImage(file, path);
 };
 
+// Upload booking image (before ride or after ride)
+export const uploadBookingImage = async (file, bookingId, imageType) => {
+  // imageType: 'before-ride' | 'after-ride'
+  const path = `bookings/${bookingId}/images/${imageType}`;
+  return await uploadImage(file, path);
+};
+
 // Delete image from storage
 export const deleteImage = async (imagePath) => {
   try {
