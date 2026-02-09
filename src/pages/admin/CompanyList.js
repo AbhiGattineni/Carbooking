@@ -17,6 +17,18 @@ const CompanyList = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [activeDropdown, setActiveDropdown] = useState(null);
 
+  // Helper function to get company URL based on environment
+  const getCompanyUrl = (slug) => {
+    const hostname = window.location.hostname;
+    const port = window.location.port;
+    
+    if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
+      return `http://${slug}.localhost:${port || '3000'}`;
+    }
+    
+    return `https://${slug}.carbooking.com`;
+  };
+
   useEffect(() => {
     loadCompanies();
   }, []);
@@ -158,7 +170,7 @@ const CompanyList = () => {
                     <div>
                       <h3 className="font-semibold text-gray-900">{company.name}</h3>
                       <a 
-                        href={`http://${company.slug}.localhost:3000`}
+                        href={getCompanyUrl(company.slug)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-sm text-primary-600 hover:underline flex items-center gap-1"
