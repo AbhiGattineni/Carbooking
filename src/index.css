@@ -4,6 +4,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Signature Canvas Styles */
+.signature-canvas {
+  cursor: crosshair;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+}
+
 @layer base {
   body {
     @apply bg-gray-50 text-gray-900 font-sans antialiased;

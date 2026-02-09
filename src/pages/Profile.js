@@ -15,7 +15,11 @@ const Profile = () => {
   const [formData, setFormData] = useState({
     displayName: '',
     phone: '',
-    email: ''
+    email: '',
+    aadharNumber: '',
+    alternatePhone: '',
+    whatsappNumber: '',
+    address: ''
   });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -43,7 +47,11 @@ const Profile = () => {
           setFormData({
             displayName: userProfile.displayName || userProfile.name || 'User',
             phone: userProfile.phone || '',
-            email: userProfile.email || authUser.email || ''
+            email: userProfile.email || authUser.email || '',
+            aadharNumber: userProfile.aadharNumber || '',
+            alternatePhone: userProfile.alternatePhone || '',
+            whatsappNumber: userProfile.whatsappNumber || '',
+            address: userProfile.address || ''
           });
           setPageLoading(false);
         } else {
@@ -54,7 +62,11 @@ const Profile = () => {
             setFormData({
               displayName: result.user.displayName || result.user.name || 'User',
               phone: result.user.phone || '',
-              email: result.user.email || authUser.email || ''
+              email: result.user.email || authUser.email || '',
+              aadharNumber: result.user.aadharNumber || '',
+              alternatePhone: result.user.alternatePhone || '',
+              whatsappNumber: result.user.whatsappNumber || '',
+              address: result.user.address || ''
             });
           } else {
             // Fallback to auth user
@@ -67,7 +79,11 @@ const Profile = () => {
             setFormData({
               displayName: authUser.displayName || authUser.email?.split('@')[0] || 'User',
               phone: '',
-              email: authUser.email || ''
+              email: authUser.email || '',
+              aadharNumber: '',
+              alternatePhone: '',
+              whatsappNumber: '',
+              address: ''
             });
           }
           setPageLoading(false);
@@ -96,9 +112,51 @@ const Profile = () => {
     if (!trimmedName || trimmedName.length < 2) {
       newErrors.displayName = 'Name must be at least 2 characters';
     }
-    if (formData.phone && formData.phone.trim() && !/^[0-9]{10}$/.test(formData.phone.trim())) {
+    
+    // Phone is now required
+    const phoneTrimmed = formData.phone?.trim() || '';
+    if (!phoneTrimmed) {
+      newErrors.phone = 'Phone number is required';
+    } else if (!/^[0-9]{10}$/.test(phoneTrimmed)) {
       newErrors.phone = 'Phone number must be 10 digits';
     }
+    
+    // Aadhar Number is required
+    const aadharTrimmed = formData.aadharNumber?.trim() || '';
+    if (!aadharTrimmed) {
+      newErrors.aadharNumber = 'Aadhar number is required';
+    } else {
+      // Remove spaces and check if it's 12 digits
+      const aadharDigits = aadharTrimmed.replace(/\s/g, '');
+      if (!/^[0-9]{12}$/.test(aadharDigits)) {
+        newErrors.aadharNumber = 'Aadhar number must be 12 digits';
+      }
+    }
+    
+    // Address is required
+    const addressTrimmed = formData.address?.trim() || '';
+    if (!addressTrimmed) {
+      newErrors.address = 'Address is required';
+    } else if (addressTrimmed.length < 10) {
+      newErrors.address = 'Address must be at least 10 characters';
+    }
+    
+    // Validate alternate phone if provided
+    if (formData.alternatePhone && formData.alternatePhone.trim()) {
+      const altPhoneTrimmed = formData.alternatePhone.trim();
+      if (!/^[0-9]{10}$/.test(altPhoneTrimmed)) {
+        newErrors.alternatePhone = 'Alternate phone must be 10 digits';
+      }
+    }
+    
+    // Validate WhatsApp if provided
+    if (formData.whatsappNumber && formData.whatsappNumber.trim()) {
+      const whatsappTrimmed = formData.whatsappNumber.trim();
+      if (!/^[0-9]{10}$/.test(whatsappTrimmed)) {
+        newErrors.whatsappNumber = 'WhatsApp number must be 10 digits';
+      }
+    }
+    
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -112,7 +170,11 @@ const Profile = () => {
     const updatedUser = {
       ...user,
       displayName: formData.displayName,
-      phone: formData.phone
+      phone: formData.phone,
+      aadharNumber: formData.aadharNumber,
+      alternatePhone: formData.alternatePhone,
+      whatsappNumber: formData.whatsappNumber,
+      address: formData.address
     };
     localStorage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);
@@ -123,7 +185,11 @@ const Profile = () => {
         const userId = user.id || user.uid;
         const { error } = await updateUserProfile(userId, {
           displayName: formData.displayName,
-          phone: formData.phone
+          phone: formData.phone,
+          aadharNumber: formData.aadharNumber,
+          alternatePhone: formData.alternatePhone,
+          whatsappNumber: formData.whatsappNumber,
+          address: formData.address
         });
 
         if (error) {
@@ -164,7 +230,11 @@ const Profile = () => {
     setFormData({
       displayName: user.displayName || '',
       phone: user.phone || '',
-      email: user.email || ''
+      email: user.email || '',
+      aadharNumber: user.aadharNumber || '',
+      alternatePhone: user.alternatePhone || '',
+      whatsappNumber: user.whatsappNumber || '',
+      address: user.address || ''
     });
     setErrors({});
     setIsEditing(false);
@@ -400,11 +470,75 @@ const Profile = () => {
                 name="phone"
                 value={formData.phone || ''}
                 onChange={handleChange}
-                placeholder="Enter your phone number (optional)"
+                placeholder="Enter your phone number"
                 error={errors.phone}
                 disabled={!isEditing}
                 icon={<FiPhone className="w-5 h-5 text-gray-400" />}
+                required
               />
+            </div>
+
+            <div>
+              <Input
+                label="Aadhar Number"
+                type="text"
+                name="aadharNumber"
+                value={formData.aadharNumber || ''}
+                onChange={handleChange}
+                placeholder="Enter your 12-digit Aadhar number"
+                error={errors.aadharNumber}
+                disabled={!isEditing}
+                icon={<FiShield className="w-5 h-5 text-gray-400" />}
+                required
+              />
+            </div>
+
+            <div>
+              <Input
+                label="Alternate Mobile Number"
+                type="tel"
+                name="alternatePhone"
+                value={formData.alternatePhone || ''}
+                onChange={handleChange}
+                placeholder="Enter alternate phone number (optional)"
+                error={errors.alternatePhone}
+                disabled={!isEditing}
+                icon={<FiPhone className="w-5 h-5 text-gray-400" />}
+              />
+            </div>
+
+            <div>
+              <Input
+                label="WhatsApp Number"
+                type="tel"
+                name="whatsappNumber"
+                value={formData.whatsappNumber || ''}
+                onChange={handleChange}
+                placeholder="Enter WhatsApp number (optional)"
+                error={errors.whatsappNumber}
+                disabled={!isEditing}
+                icon={<FiPhone className="w-5 h-5 text-gray-400" />}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Address <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                name="address"
+                value={formData.address || ''}
+                onChange={handleChange}
+                placeholder="Enter your complete address"
+                disabled={!isEditing}
+                rows={3}
+                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors ${
+                  errors.address ? 'border-red-500' : 'border-gray-300'
+                } ${!isEditing ? 'bg-gray-50 cursor-not-allowed' : 'bg-white'}`}
+              />
+              {errors.address && (
+                <p className="mt-1 text-sm text-red-600">{errors.address}</p>
+              )}
             </div>
           </div>
 

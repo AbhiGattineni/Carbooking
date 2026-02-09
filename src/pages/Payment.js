@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
-import { FiCreditCard, FiCalendar, FiClock, FiShield, FiCheckCircle, FiAlertCircle, FiXCircle } from 'react-icons/fi';
+import { FiCreditCard, FiCalendar, FiClock, FiShield, FiCheckCircle, FiAlertCircle, FiXCircle, FiFileText } from 'react-icons/fi';
 import { Card, Button, Loading, AlertModal, ConfirmDialog } from '../components/common';
 import Navbar from '../components/Navbar';
+import SignaturePad from '../components/SignaturePad';
 import { formatDateTime } from '../data/carsData';
 import { useAuth } from '../context/AuthContext';
 import { createBooking } from '../firebase/bookings';
@@ -17,6 +18,9 @@ const Payment = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [userDocuments, setUserDocuments] = useState(null);
   const [checkingDocuments, setCheckingDocuments] = useState(true);
+  const [userProfileData, setUserProfileData] = useState(null);
+  const [termsAgreed, setTermsAgreed] = useState(false);
+  const [signature, setSignature] = useState(null);
   const [alert, setAlert] = useState({ isOpen: false, type: 'success', title: '', message: '' });
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, message: '', onConfirm: null, title: '', type: 'warning', confirmText: 'Confirm', cancelText: 'Cancel' });
 
@@ -27,13 +31,14 @@ const Payment = () => {
     }
     setBookingData(location.state);
     
-    // Check user documents
+    // Check user documents and profile
     const checkDocuments = async () => {
       if (user?.uid) {
         try {
           const result = await getUserById(user.uid);
           if (result.user) {
             setUserDocuments(result.user.documents || {});
+            setUserProfileData(result.user);
           }
         } catch (error) {
           console.error('Error checking documents:', error);
@@ -59,9 +64,45 @@ const Payment = () => {
            userDocuments?.['aadhar-front']?.verified;
   };
 
+  // Check if required profile fields are filled
+  const hasRequiredProfileFields = () => {
+    if (!userProfileData) return false;
+    return userProfileData.displayName &&
+           userProfileData.phone &&
+           userProfileData.aadharNumber &&
+           userProfileData.address;
+  };
+
+  // Get missing profile fields
+  const getMissingProfileFields = () => {
+    const missing = [];
+    if (!userProfileData?.displayName) missing.push('Full Name');
+    if (!userProfileData?.phone) missing.push('Phone Number');
+    if (!userProfileData?.aadharNumber) missing.push('Aadhar Number');
+    if (!userProfileData?.address) missing.push('Address');
+    return missing;
+  };
+
   const handlePayment = async () => {
     if (!user) {
       navigate('/login', { state: { from: '/payment' } });
+      return;
+    }
+
+    // Check if required profile fields are filled
+    if (!hasRequiredProfileFields()) {
+      const missingFields = getMissingProfileFields();
+      setConfirmDialog({
+        isOpen: true,
+        title: 'Profile Information Required',
+        message: `Please complete your profile with the following required fields: ${missingFields.join(', ')}. Would you like to go to your profile to update them now?`,
+        type: 'warning',
+        confirmText: 'Go to Profile',
+        cancelText: 'Cancel',
+        onConfirm: () => {
+          navigate('/profile');
+        }
+      });
       return;
     }
 
@@ -77,6 +118,28 @@ const Payment = () => {
         onConfirm: () => {
           navigate('/profile');
         }
+      });
+      return;
+    }
+
+    // Check if terms are agreed
+    if (!termsAgreed) {
+      setAlert({
+        isOpen: true,
+        type: 'warning',
+        title: 'Terms & Conditions Required',
+        message: 'Please read and agree to the terms and conditions to proceed.'
+      });
+      return;
+    }
+
+    // Check if signature is provided
+    if (!signature) {
+      setAlert({
+        isOpen: true,
+        type: 'warning',
+        title: 'Signature Required',
+        message: 'Please provide your digital signature to proceed.'
       });
       return;
     }
@@ -114,10 +177,21 @@ const Payment = () => {
           image: car.images?.[0] || car.image || ''
         },
         customerDetails: {
-          name: userProfile?.displayName || user.displayName || user.email?.split('@')[0] || 'Customer',
+          name: userProfile?.displayName || userProfileData?.displayName || user.displayName || user.email?.split('@')[0] || 'Customer',
           email: user.email || '',
-          phone: userProfile?.phone || ''
-        }
+          phone: userProfile?.phone || userProfileData?.phone || '',
+          aadharNumber: userProfile?.aadharNumber || userProfileData?.aadharNumber || '',
+          alternatePhone: userProfile?.alternatePhone || userProfileData?.alternatePhone || '',
+          whatsappNumber: userProfile?.whatsappNumber || userProfileData?.whatsappNumber || '',
+          address: userProfile?.address || userProfileData?.address || ''
+        },
+        termsAgreed: true,
+        signature: {
+          image: signature,
+          signedAt: new Date().toISOString(),
+          signedBy: user.uid
+        },
+        termsVersion: company?.termsVersion || '1.0'
       };
       
       // Create booking in Firebase
@@ -355,6 +429,61 @@ const Payment = () => {
                 </p>
               </div>
             </Card>
+
+            {/* Terms & Conditions */}
+            <Card className="p-4 sm:p-6 border-0 shadow-soft">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <FiFileText className="w-5 h-5" />
+                Terms & Conditions
+              </h2>
+
+              <div className="mb-4 p-4 bg-gray-50 rounded-lg max-h-96 overflow-y-auto">
+                <div className="space-y-3 text-sm text-gray-700">
+                  <p className="font-semibold text-gray-900">Please read and agree to the following terms:</p>
+                  <ol className="list-decimal list-inside space-y-2 ml-2">
+                    <li>You must capture scratches of the particular car yourself before taking the vehicle.</li>
+                    <li>For every extra kilometer beyond the package limit: 5 seater - ₹6/km, 7 seater - ₹8/km will be charged.</li>
+                    <li>For every extra hour beyond the package: 5 seater - ₹250/hr, 7 seater - ₹350/hr will be charged.</li>
+                    <li>Fuel is not included in the rental package.</li>
+                    <li>Fuel level should be the same while returning the vehicle.</li>
+                    <li>Insurance of the particular vehicle will not be provided. Each and every rupee and daily rent should be borne by the customer in case of any accident or damage.</li>
+                    <li>You must inform us 1 hour before returning the vehicle.</li>
+                    <li>The proofs submitted by you will be returned after checking the vehicle thoroughly by our assistant.</li>
+                    <li>If you face any inconvenience with our service, please feel free to report to our assistants.</li>
+                    <li>You are not allowed to use the vehicle for illegal activities. In case of misuse, you will be liable to pay fines according to the Government act.</li>
+                  </ol>
+                </div>
+              </div>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={termsAgreed}
+                  onChange={(e) => setTermsAgreed(e.target.checked)}
+                  className="mt-1 w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                />
+                <span className="text-sm text-gray-700">
+                  I hereby agree to all terms and conditions mentioned above <span className="text-red-500">*</span>
+                </span>
+              </label>
+            </Card>
+
+            {/* Digital Signature */}
+            <Card className="p-4 sm:p-6 border-0 shadow-soft">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <FiFileText className="w-5 h-5" />
+                Digital Signature <span className="text-red-500">*</span>
+              </h2>
+              <p className="text-sm text-gray-600 mb-4">
+                Please sign below using your mouse or touch screen. You can re-sign until the booking is sent for approval.
+              </p>
+              <SignaturePad
+                onSave={(sig) => setSignature(sig)}
+                onClear={() => setSignature(null)}
+                initialSignature={signature}
+                disabled={false}
+              />
+            </Card>
           </div>
 
           {/* Right Column - Bill Summary */}
@@ -395,10 +524,20 @@ const Payment = () => {
                 size="lg"
                 onClick={handlePayment}
                 isLoading={isProcessing}
-                disabled={isProcessing || !hasAllDocuments()}
+                disabled={isProcessing || !hasAllDocuments() || !hasRequiredProfileFields() || !termsAgreed || !signature}
                 className="gradient-primary text-white shadow-soft mb-3 sm:mb-4 text-sm sm:text-base"
               >
-                {isProcessing ? 'Processing...' : !hasAllDocuments() ? 'Upload Documents First' : `Reserve ₹${finalTotal.toFixed(2)}`}
+                {isProcessing 
+                  ? 'Processing...' 
+                  : !hasRequiredProfileFields()
+                    ? 'Complete Profile First'
+                    : !hasAllDocuments()
+                      ? 'Upload Documents First'
+                      : !termsAgreed
+                        ? 'Agree to Terms'
+                        : !signature
+                          ? 'Provide Signature'
+                          : `Reserve ₹${finalTotal.toFixed(2)}`}
               </Button>
 
               <div className="p-4 bg-green-50 border border-green-200 rounded-xl">

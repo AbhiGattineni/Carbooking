@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   FiSearch, FiCalendar, FiClock, FiDollarSign, FiUser,
-  FiEdit2, FiX, FiCheck, FiAlertCircle, FiPlus, FiShield, FiCheckCircle, FiEye, FiImage, FiChevronDown, FiChevronUp
+  FiEdit2, FiX, FiCheck, FiAlertCircle, FiPlus, FiShield, FiCheckCircle, FiEye, FiImage, FiChevronDown, FiChevronUp, FiFileText
 } from 'react-icons/fi';
 import { ManagerLayout } from '../../components/layout';
 import { Card, Button, Loading, AlertModal, ConfirmDialog, Modal } from '../../components/common';
@@ -885,6 +885,84 @@ const BookingList = () => {
                       <FiDollarSign size={16} />
                       <span className="font-semibold text-gray-900">₹{booking.totalAmount?.toLocaleString() || 0}</span>
                     </div>
+                  </div>
+
+                  {/* Customer Details */}
+                  <div className="mt-4 pt-4 border-t border-gray-200">
+                    <h4 className="text-sm font-semibold text-gray-900 mb-2">Customer Details</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-gray-600">
+                      <div>
+                        <span className="font-medium">Name:</span> {booking.customerDetails?.name || 'N/A'}
+                      </div>
+                      <div>
+                        <span className="font-medium">Email:</span> {booking.customerDetails?.email || 'N/A'}
+                      </div>
+                      <div>
+                        <span className="font-medium">Phone:</span> {booking.customerDetails?.phone || 'N/A'}
+                      </div>
+                      {booking.customerDetails?.alternatePhone && (
+                        <div>
+                          <span className="font-medium">Alternate Phone:</span> {booking.customerDetails.alternatePhone}
+                        </div>
+                      )}
+                      {booking.customerDetails?.whatsappNumber && (
+                        <div>
+                          <span className="font-medium">WhatsApp:</span> {booking.customerDetails.whatsappNumber}
+                        </div>
+                      )}
+                      {booking.customerDetails?.aadharNumber && (
+                        <div>
+                          <span className="font-medium">Aadhar:</span> {booking.customerDetails.aadharNumber.replace(/(\d{4})\s?(\d{4})\s?(\d{4})/, 'XXXX XXXX $3')}
+                        </div>
+                      )}
+                      {booking.customerDetails?.address && (
+                        <div className="md:col-span-2">
+                          <span className="font-medium">Address:</span> {booking.customerDetails.address}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Signature */}
+                  <div className="mt-4 pt-4 border-t border-gray-200">
+                    <h4 className="text-sm font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                      <FiFileText size={16} />
+                      Digital Signature
+                    </h4>
+                    {booking.signature?.image ? (
+                      <>
+                        <div className="relative inline-block">
+                          <img
+                            src={booking.signature.image}
+                            alt="Customer Signature"
+                            className="h-32 border-2 border-gray-300 rounded-lg bg-white p-2 shadow-sm"
+                          />
+                          <button
+                            onClick={() => {
+                              const modal = window.open('', '_blank', 'width=600,height=400');
+                              modal.document.write(`
+                                <html>
+                                  <head><title>Customer Signature</title></head>
+                                  <body style="margin:0;padding:20px;display:flex;justify-content:center;align-items:center;background:#f3f4f6;">
+                                    <img src="${booking.signature.image}" style="max-width:100%;max-height:100%;border:1px solid #d1d5db;border-radius:8px;background:white;padding:10px;" />
+                                  </body>
+                                </html>
+                              `);
+                            }}
+                            className="ml-2 text-xs text-primary-600 hover:text-primary-700 underline font-medium"
+                          >
+                          View Full Size
+                          </button>
+                        </div>
+                        {booking.signature.signedAt && (
+                          <p className="text-xs text-gray-500 mt-2">
+                            Signed: {new Date(booking.signature.signedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-sm text-gray-500 italic">No signature provided</p>
+                    )}
                   </div>
                   
                   {booking.bookingType === 'offline' && (
