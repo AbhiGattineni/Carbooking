@@ -5,7 +5,7 @@ import {
   FiToggleLeft, FiToggleRight, FiMoreVertical
 } from 'react-icons/fi';
 import { AdminLayout } from '../../components/layout';
-import { Card, Button, Loading } from '../../components/common';
+import { Card, Button, Loading, ConfirmDialog, AlertModal } from '../../components/common';
 import { getAllCompanies, toggleCompanyStatus, deleteCompany } from '../../firebase/companies';
 import { getCarStats } from '../../firebase/cars';
 import { getBookingStats } from '../../firebase/bookings';
@@ -16,6 +16,8 @@ const CompanyList = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [activeDropdown, setActiveDropdown] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, message: '', onConfirm: null, title: '', type: 'warning' });
+  const [alert, setAlert] = useState({ isOpen: false, type: 'success', title: '', message: '' });
 
   // Helper function to get company URL based on environment
   const getCompanyUrl = (slug) => {
@@ -75,16 +77,49 @@ const CompanyList = () => {
   };
 
   const handleDelete = async (company) => {
-    if (!window.confirm(`Are you sure you want to delete "${company.name}"? This action cannot be undone.`)) {
-      return;
-    }
-    
-    const result = await deleteCompany(company.id);
-    
-    if (!result.error) {
-      setCompanies(companies.filter(c => c.id !== company.id));
-    }
-    setActiveDropdown(null);
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Delete Company',
+      message: `Are you sure you want to delete "${company.name}"? This action cannot be undone and will permanently remove the company from the database.`,
+      type: 'danger',
+      onConfirm: async () => {
+        try {
+          const result = await deleteCompany(company.id);
+          
+          if (result.error) {
+            setAlert({
+              isOpen: true,
+              type: 'error',
+              title: 'Delete Failed',
+              message: result.error || 'Failed to delete company. Please try again.'
+            });
+            console.error('Delete error:', result.error);
+          } else {
+            // Remove from local state
+            setCompanies(companies.filter(c => c.id !== company.id));
+            // Reload companies to ensure consistency
+            await loadCompanies();
+            setAlert({
+              isOpen: true,
+              type: 'success',
+              title: 'Company Deleted',
+              message: `"${company.name}" has been permanently deleted.`
+            });
+          }
+        } catch (error) {
+          console.error('Error deleting company:', error);
+          setAlert({
+            isOpen: true,
+            type: 'error',
+            title: 'Delete Failed',
+            message: error.message || 'Failed to delete company. Please try again.'
+          });
+        } finally {
+          setActiveDropdown(null);
+          setConfirmDialog({ ...confirmDialog, isOpen: false });
+        }
+      }
+    });
   };
 
   // Filter companies
@@ -295,6 +330,25 @@ const CompanyList = () => {
           )}
         </Card>
       )}
+
+      {/* Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+        onConfirm={confirmDialog.onConfirm}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        type={confirmDialog.type}
+      />
+
+      {/* Alert Modal */}
+      <AlertModal
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ ...alert, isOpen: false })}
+        type={alert.type}
+        title={alert.title}
+        message={alert.message}
+      />
     </AdminLayout>
   );
 };

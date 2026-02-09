@@ -59,7 +59,7 @@ export const getCompanyById = async (companyId) => {
   }
 };
 
-// Get all companies (admin only)
+// Get all companies (admin only) - excludes deleted companies
 export const getAllCompanies = async () => {
   try {
     const q = query(
@@ -70,7 +70,11 @@ export const getAllCompanies = async () => {
     
     const companies = [];
     querySnapshot.forEach((doc) => {
-      companies.push({ id: doc.id, ...doc.data() });
+      const data = doc.data();
+      // Filter out deleted companies
+      if (data.status !== 'deleted') {
+        companies.push({ id: doc.id, ...data });
+      }
     });
     
     return { companies, error: null };
@@ -172,15 +176,11 @@ export const toggleCompanyStatus = async (companyId, status) => {
   }
 };
 
-// Delete company (soft delete - set status to deleted)
+// Delete company (hard delete - removes document from Firestore)
 export const deleteCompany = async (companyId) => {
   try {
     const docRef = doc(db, COLLECTION_NAME, companyId);
-    await updateDoc(docRef, {
-      status: 'deleted',
-      deletedAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
+    await deleteDoc(docRef);
     return { error: null };
   } catch (error) {
     console.error('Error deleting company:', error);
