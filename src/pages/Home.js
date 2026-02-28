@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiStar, FiSearch, FiFilter, FiZap, FiTruck, FiCheck, FiMail, FiPhone, FiMapPin, FiExternalLink } from 'react-icons/fi';
+import { FaWhatsapp } from 'react-icons/fa';
 import { Card, Button, Loading } from '../components/common';
 import Navbar from '../components/Navbar';
 import { CompanySelectModal } from '../components/modals';
@@ -259,14 +260,24 @@ const Home = () => {
                 Contact us to learn more about our platform and how we can help grow your car rental business.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-                <a href="mailto:contact@anddhen.com" className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium">
+                <a href="mailto:hr@anddhen.com" className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium">
                   <FiMail size={20} />
-                  <span>contact@anddhen.com</span>
+                  <span>hr@anddhen.com</span>
                 </a>
                 <span className="hidden sm:inline text-gray-300">|</span>
-                <a href="tel:+919876543210" className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium">
+                <a href="mailto:anddhenconsulting@gmail.com" className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium">
+                  <FiMail size={20} />
+                  <span>anddhenconsulting@gmail.com</span>
+                </a>
+                <span className="hidden sm:inline text-gray-300">|</span>
+                <a href="tel:+919110736115" className="flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium">
                   <FiPhone size={20} />
-                  <span>+91 9876543210</span>
+                  <span>+91 9110736115</span>
+                </a>
+                <span className="hidden sm:inline text-gray-300">|</span>
+                <a href="https://wa.me/919110736115" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-green-600 hover:text-green-700 font-medium">
+                  <FaWhatsapp size={20} />
+                  <span>WhatsApp</span>
                 </a>
               </div>
             </Card>
