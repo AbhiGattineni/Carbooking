@@ -428,7 +428,7 @@ const Home = () => {
                         <img
                           src={car.images?.[0] || car.image}
                           alt={car.name}
-                          className="w-full h-48 sm:h-56 object-cover"
+                          className="w-full h-48 sm:h-56 object-contain bg-gray-100"
                         />
                         {(car.rating !== undefined && car.rating !== null && Number(car.rating) > 0) && (
                           <div className="absolute top-2 right-2 sm:top-4 sm:right-4 bg-gradient-to-r from-yellow-400 to-yellow-500 text-white px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg flex items-center gap-1 sm:gap-1.5 shadow-lg border border-yellow-300">

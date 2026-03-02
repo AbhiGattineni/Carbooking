@@ -193,7 +193,7 @@ const AdminCarList = () => {
                     <img 
                       src={car.images[0]} 
                       alt={car.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain bg-gray-100"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">

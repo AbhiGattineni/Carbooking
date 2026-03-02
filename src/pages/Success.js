@@ -233,7 +233,7 @@ const Success = () => {
                 <img
                   src={car.image}
                   alt={car.name}
-                  className="w-full sm:w-32 h-32 sm:h-24 object-cover rounded-xl"
+                  className="w-full sm:w-32 h-32 sm:h-24 object-contain bg-gray-100 rounded-xl"
                 />
                 <div className="flex-1">
                   <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-1">{car.name}</h3>

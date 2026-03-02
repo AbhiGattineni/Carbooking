@@ -43,7 +43,7 @@ const BookingImageGallery = ({ images, imageType, currentUserId, onDelete, canDe
                 <img
                   src={image.url}
                   alt={image.description || 'Car image'}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain bg-gray-100"
                 />
                 <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-opacity flex items-center justify-center">
                   <FiImage className="text-white opacity-0 group-hover:opacity-100 transition-opacity" size={24} />

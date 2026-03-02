@@ -325,7 +325,7 @@ const AdminBookingList = () => {
                     <img 
                       src={booking.carDetails.image || booking.carDetails.images?.[0]} 
                       alt={booking.carDetails?.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain bg-gray-100"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">

@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { FiSave, FiX, FiUpload, FiAlertCircle, FiPlus } from 'react-icons/fi';
 import { ManagerLayout } from '../../components/layout';
 import { Card, Button, Loading } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import { createCar } from '../../firebase/cars';
+import { createCar, getCarById, updateCar } from '../../firebase/cars';
 import { uploadCarImages } from '../../firebase/storage';
 
 const FUEL_TYPES = ['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'];
@@ -19,50 +19,87 @@ const COMMON_FEATURES = [
 
 const CarAdd = () => {
   const navigate = useNavigate();
+  const { id } = useParams();
   const { user, managerCompanyId } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(!!id);
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
+  const [existingImages, setExistingImages] = useState([]);
+  const isEditMode = !!id;
   
   const [formData, setFormData] = useState({
-    // Basic Info
     name: '',
     brand: '',
     model: '',
     subType: '',
     year: new Date().getFullYear(),
     color: '',
-    
-    // Specifications
     seats: 5,
     transmission: 'Manual',
     fuelType: 'Petrol',
     mileage: '',
     odometer: '',
     registrationNumber: '',
-    
-    // Features & Description
     features: [],
     description: '',
-    
-    // Pricing
     price12Hour: '',
     price24Hour: '',
-    
-    // Booking Limits
     minBookingHours: 6,
     maxBookingHours: 720,
-    
-    // Visibility Controls
     hiddenFields: [],
-    
-    // Status
     status: 'active'
   });
 
   const [errors, setErrors] = useState({});
 
-  // Handle input change
+  useEffect(() => {
+    if (id) {
+      loadCarData();
+    }
+  }, [id]);
+
+  const loadCarData = async () => {
+    try {
+      setPageLoading(true);
+      const result = await getCarById(id);
+      if (result.car) {
+        const car = result.car;
+        setFormData({
+          name: car.name || '',
+          brand: car.brand || '',
+          model: car.model || '',
+          subType: car.subType || '',
+          year: car.year || new Date().getFullYear(),
+          color: car.color || '',
+          seats: car.seats || 5,
+          transmission: car.transmission || 'Manual',
+          fuelType: car.fuelType || 'Petrol',
+          mileage: car.mileage || '',
+          odometer: car.odometer || '',
+          registrationNumber: car.registrationNumber || '',
+          features: car.features || [],
+          description: car.description || '',
+          price12Hour: car.price12Hour || '',
+          price24Hour: car.price24Hour || '',
+          minBookingHours: car.minBookingHours || 6,
+          maxBookingHours: car.maxBookingHours || 720,
+          hiddenFields: car.hiddenFields || [],
+          status: car.status || 'active'
+        });
+        if (car.images && car.images.length > 0) {
+          setExistingImages(car.images);
+        }
+      } else {
+        setErrors({ load: 'Car not found' });
+      }
+    } catch (error) {
+      setErrors({ load: 'Failed to load car data' });
+    } finally {
+      setPageLoading(false);
+    }
+  };
+
   const handleChange = (e) => {
     const { name, value, type } = e.target;
     setFormData(prev => ({
@@ -75,16 +112,15 @@ const CarAdd = () => {
     }
   };
 
-  // Handle image upload
   const handleImageChange = (e) => {
     const files = Array.from(e.target.files);
-    const maxFiles = 5 - imageFiles.length;
+    const totalExisting = existingImages.length + imageFiles.length;
+    const maxFiles = 5 - totalExisting;
     const newFiles = files.slice(0, maxFiles);
     
     if (newFiles.length > 0) {
       setImageFiles(prev => [...prev, ...newFiles]);
       
-      // Create previews
       newFiles.forEach(file => {
         const reader = new FileReader();
         reader.onloadend = () => {
@@ -95,12 +131,15 @@ const CarAdd = () => {
     }
   };
 
-  const removeImage = (index) => {
+  const removeExistingImage = (index) => {
+    setExistingImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const removeNewImage = (index) => {
     setImageFiles(prev => prev.filter((_, i) => i !== index));
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
-  // Handle features toggle
   const handleFeatureToggle = (feature) => {
     setFormData(prev => ({
       ...prev,
@@ -110,7 +149,6 @@ const CarAdd = () => {
     }));
   };
 
-  // Handle hidden fields toggle
   const handleHiddenFieldToggle = (field) => {
     setFormData(prev => ({
       ...prev,
@@ -120,7 +158,6 @@ const CarAdd = () => {
     }));
   };
 
-  // Validate form - accepts data to validate
   const validateForm = (data) => {
     const newErrors = {};
     
@@ -130,56 +167,32 @@ const CarAdd = () => {
     if (!data.price12Hour || data.price12Hour <= 0) newErrors.price12Hour = '12-hour price is required';
     if (!data.price24Hour || data.price24Hour <= 0) newErrors.price24Hour = '24-hour price is required';
     
-    // Image is optional for now (can be added later)
-    // if (imageFiles.length === 0) newErrors.images = 'At least one image is required';
-    
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  // Handle form submit
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // Get values directly from DOM to handle browser automation
     const form = e.target;
-    const nameInput = form.querySelector('input[name="name"]');
-    const brandInput = form.querySelector('input[name="brand"]');
-    const modelInput = form.querySelector('input[name="model"]');
-    const colorInput = form.querySelector('input[name="color"]');
-    const seatsInput = form.querySelector('input[name="seats"]');
-    const price12Input = form.querySelector('input[name="price12Hour"]');
-    const price24Input = form.querySelector('input[name="price24Hour"]');
-    const mileageInput = form.querySelector('input[name="mileage"]');
-    const odometerInput = form.querySelector('input[name="odometer"]');
-    const regInput = form.querySelector('input[name="registrationNumber"]');
-    const yearInput = form.querySelector('input[name="year"]');
-    const minBookingInput = form.querySelector('input[name="minBookingHours"]');
-    const maxBookingInput = form.querySelector('input[name="maxBookingHours"]');
-    const subTypeSelect = form.querySelector('select[name="subType"]');
-    const transmissionSelect = form.querySelector('select[name="transmission"]');
-    const fuelTypeSelect = form.querySelector('select[name="fuelType"]');
-    const descriptionTextarea = form.querySelector('textarea[name="description"]');
-    
-    // Use DOM values if available, otherwise fall back to state
     const actualData = {
-      name: nameInput?.value || formData.name,
-      brand: brandInput?.value || formData.brand,
-      model: modelInput?.value || formData.model,
-      color: colorInput?.value || formData.color,
-      seats: seatsInput?.value ? Number(seatsInput.value) : formData.seats,
-      price12Hour: price12Input?.value ? Number(price12Input.value) : formData.price12Hour,
-      price24Hour: price24Input?.value ? Number(price24Input.value) : formData.price24Hour,
-      mileage: mileageInput?.value || formData.mileage,
-      odometer: odometerInput?.value ? Number(odometerInput.value) : formData.odometer,
-      registrationNumber: regInput?.value || formData.registrationNumber,
-      year: yearInput?.value ? Number(yearInput.value) : formData.year,
-      minBookingHours: minBookingInput?.value ? Number(minBookingInput.value) : formData.minBookingHours,
-      maxBookingHours: maxBookingInput?.value ? Number(maxBookingInput.value) : formData.maxBookingHours,
-      subType: subTypeSelect?.value || formData.subType,
-      transmission: transmissionSelect?.value || formData.transmission,
-      fuelType: fuelTypeSelect?.value || formData.fuelType,
-      description: descriptionTextarea?.value || formData.description,
+      name: form.querySelector('input[name="name"]')?.value || formData.name,
+      brand: form.querySelector('input[name="brand"]')?.value || formData.brand,
+      model: form.querySelector('input[name="model"]')?.value || formData.model,
+      color: form.querySelector('input[name="color"]')?.value || formData.color,
+      seats: Number(form.querySelector('input[name="seats"]')?.value) || formData.seats,
+      price12Hour: Number(form.querySelector('input[name="price12Hour"]')?.value) || formData.price12Hour,
+      price24Hour: Number(form.querySelector('input[name="price24Hour"]')?.value) || formData.price24Hour,
+      mileage: form.querySelector('input[name="mileage"]')?.value || formData.mileage,
+      odometer: Number(form.querySelector('input[name="odometer"]')?.value) || formData.odometer,
+      registrationNumber: form.querySelector('input[name="registrationNumber"]')?.value || formData.registrationNumber,
+      year: Number(form.querySelector('input[name="year"]')?.value) || formData.year,
+      minBookingHours: Number(form.querySelector('input[name="minBookingHours"]')?.value) || formData.minBookingHours,
+      maxBookingHours: Number(form.querySelector('input[name="maxBookingHours"]')?.value) || formData.maxBookingHours,
+      subType: form.querySelector('select[name="subType"]')?.value || formData.subType,
+      transmission: form.querySelector('select[name="transmission"]')?.value || formData.transmission,
+      fuelType: form.querySelector('select[name="fuelType"]')?.value || formData.fuelType,
+      description: form.querySelector('textarea[name="description"]')?.value || formData.description,
       features: formData.features,
       hiddenFields: formData.hiddenFields,
       status: formData.status
@@ -190,22 +203,23 @@ const CarAdd = () => {
     setLoading(true);
     
     try {
-      // Create a temporary car ID for image upload
-      const tempCarId = Date.now().toString();
+      let newImageUrls = [];
       
-      // Upload images
-      let imageUrls = [];
       if (imageFiles.length > 0) {
-        const uploadResult = await uploadCarImages(imageFiles, managerCompanyId, tempCarId);
+        const carIdForUpload = isEditMode ? id : Date.now().toString();
+        const uploadResult = await uploadCarImages(imageFiles, managerCompanyId, carIdForUpload);
         if (uploadResult.urls) {
-          imageUrls = uploadResult.urls;
+          newImageUrls = uploadResult.urls;
         }
       }
       
-      // Create car with actual data
+      const allImages = isEditMode
+        ? [...existingImages, ...newImageUrls]
+        : newImageUrls;
+      
       const carData = {
         ...actualData,
-        images: imageUrls,
+        images: allImages,
         price12Hour: Number(actualData.price12Hour),
         price24Hour: Number(actualData.price24Hour),
         seats: Number(actualData.seats),
@@ -215,7 +229,12 @@ const CarAdd = () => {
         maxBookingHours: Number(actualData.maxBookingHours),
       };
       
-      const result = await createCar(managerCompanyId, carData, user?.uid);
+      let result;
+      if (isEditMode) {
+        result = await updateCar(id, carData);
+      } else {
+        result = await createCar(managerCompanyId, carData, user?.uid);
+      }
       
       if (result.error) {
         setErrors({ submit: result.error });
@@ -224,18 +243,44 @@ const CarAdd = () => {
       }
       
       navigate('/manager/cars', { 
-        state: { message: `Car "${actualData.name}" added successfully!` }
+        state: { message: isEditMode 
+          ? `Car "${actualData.name}" updated successfully!` 
+          : `Car "${actualData.name}" added successfully!` 
+        }
       });
       
     } catch (error) {
-      console.error('Error creating car:', error);
-      setErrors({ submit: 'Failed to add car. Please try again.' });
+      setErrors({ submit: isEditMode ? 'Failed to update car. Please try again.' : 'Failed to add car. Please try again.' });
       setLoading(false);
     }
   };
 
+  if (pageLoading) {
+    return (
+      <ManagerLayout title="Loading...">
+        <div className="flex justify-center items-center py-20">
+          <Loading size="lg" />
+        </div>
+      </ManagerLayout>
+    );
+  }
+
+  if (errors.load) {
+    return (
+      <ManagerLayout title="Error">
+        <div className="max-w-4xl mx-auto">
+          <Card className="p-8 text-center">
+            <FiAlertCircle className="mx-auto text-red-500 mb-4" size={48} />
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">{errors.load}</h2>
+            <Button onClick={() => navigate('/manager/cars')}>Back to Cars</Button>
+          </Card>
+        </div>
+      </ManagerLayout>
+    );
+  }
+
   return (
-    <ManagerLayout title="Add New Car">
+    <ManagerLayout title={isEditMode ? 'Edit Car' : 'Add New Car'}>
       <form onSubmit={handleSubmit}>
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Submit Error */}
@@ -250,37 +295,68 @@ const CarAdd = () => {
           <Card className="p-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Car Images</h3>
             
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              {imagePreviews.map((preview, index) => (
-                <div key={index} className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
-                  <img src={preview} alt={`Preview ${index + 1}`} className="w-full h-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => removeImage(index)}
-                    className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
-                  >
-                    <FiX size={14} />
-                  </button>
+            {/* Existing Images */}
+            {isEditMode && existingImages.length > 0 && (
+              <div className="mb-4">
+                <h4 className="text-sm font-medium text-gray-700 mb-2">Current Images</h4>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                  {existingImages.map((imageUrl, index) => (
+                    <div key={`existing-${index}`} className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
+                      <img src={imageUrl} alt={`Current ${index + 1}`} className="w-full h-full object-contain bg-gray-100" />
+                      <button
+                        type="button"
+                        onClick={() => removeExistingImage(index)}
+                        className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
+                      >
+                        <FiX size={14} />
+                      </button>
+                    </div>
+                  ))}
                 </div>
-              ))}
-              
-              {imageFiles.length < 5 && (
-                <label className="aspect-video bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-primary-400 hover:bg-primary-50 transition-colors">
-                  <FiUpload size={24} className="text-gray-400 mb-2" />
-                  <span className="text-sm text-gray-500">Add Image</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="hidden"
-                    multiple
-                  />
-                </label>
-              )}
-            </div>
+              </div>
+            )}
+
+            {/* New Image Previews */}
+            {imagePreviews.length > 0 && (
+              <div className="mb-4">
+                {isEditMode && <h4 className="text-sm font-medium text-gray-700 mb-2">New Images to Upload</h4>}
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                  {imagePreviews.map((preview, index) => (
+                    <div key={`new-${index}`} className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
+                      <img src={preview} alt={`Preview ${index + 1}`} className="w-full h-full object-contain bg-gray-100" />
+                      <button
+                        type="button"
+                        onClick={() => removeNewImage(index)}
+                        className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600"
+                      >
+                        <FiX size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {(existingImages.length + imageFiles.length) < 5 && (
+              <label className="aspect-video max-w-[200px] bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-primary-400 hover:bg-primary-50 transition-colors">
+                <FiUpload size={24} className="text-gray-400 mb-2" />
+                <span className="text-sm text-gray-500">Add Image</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="hidden"
+                  multiple
+                />
+              </label>
+            )}
             
             <p className="text-sm text-gray-500 mt-2">
-              Upload up to 5 images. First image will be the primary image.
+              Upload up to 5 images{isEditMode ? ' total' : ''}. First image will be the primary image.
+              {isEditMode && ' Click X to remove unwanted images.'}
+            </p>
+            <p className="text-xs text-gray-400 mt-1">
+              Recommended: 1280 × 720 px (16:9 ratio). Max file size: 5MB per image.
             </p>
             {errors.images && <p className="text-red-500 text-sm mt-1">{errors.images}</p>}
           </Card>
@@ -674,7 +750,7 @@ const CarAdd = () => {
               className="flex items-center gap-2"
             >
               {loading ? <Loading size="sm" /> : <FiSave size={18} />}
-              Add Car
+              {isEditMode ? 'Update Car' : 'Add Car'}
             </Button>
           </div>
         </div>

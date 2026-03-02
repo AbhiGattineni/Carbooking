@@ -371,7 +371,7 @@ const AdminCarAdd = () => {
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                 {existingImages.map((imageUrl, index) => (
                   <div key={`existing-${index}`} className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
-                    <img src={imageUrl} alt={`Existing ${index + 1}`} className="w-full h-full object-cover" />
+                    <img src={imageUrl} alt={`Existing ${index + 1}`} className="w-full h-full object-contain bg-gray-100" />
                     <button
                       type="button"
                       onClick={() => removeExistingImage(index)}
@@ -392,7 +392,7 @@ const AdminCarAdd = () => {
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                 {imagePreviews.map((preview, index) => (
                   <div key={`new-${index}`} className="relative aspect-video bg-gray-100 rounded-lg overflow-hidden">
-                    <img src={preview} alt={`New ${index + 1}`} className="w-full h-full object-cover" />
+                    <img src={preview} alt={`New ${index + 1}`} className="w-full h-full object-contain bg-gray-100" />
                     <button
                       type="button"
                       onClick={() => removeNewImage(index)}
@@ -424,6 +424,9 @@ const AdminCarAdd = () => {
           <p className="text-sm text-gray-500 mt-2">
             Upload up to 5 images total. First image will be the primary image.
             {isEditMode && ' Click X to remove unwanted images.'}
+          </p>
+          <p className="text-xs text-gray-400 mt-1">
+            Recommended: 1280 × 720 px (16:9 ratio). Max file size: 5MB per image.
           </p>
         </Card>
 

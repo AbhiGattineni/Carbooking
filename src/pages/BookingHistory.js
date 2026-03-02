@@ -227,7 +227,7 @@ const BookingHistory = () => {
                       <img
                         src={booking.carDetails?.image || booking.car?.images?.[0] || booking.car?.image || ''}
                         alt={booking.carDetails?.name || booking.car?.name || 'Car'}
-                        className="w-full h-40 sm:h-32 object-cover rounded-xl"
+                        className="w-full h-40 sm:h-32 object-contain bg-gray-100 rounded-xl"
                       />
                     </div>
                   )}

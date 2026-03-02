@@ -254,7 +254,7 @@ const AdminDashboard = () => {
                 >
                   <div className="w-10 h-10 bg-gray-200 rounded-lg flex items-center justify-center overflow-hidden">
                     {booking.carDetails?.image ? (
-                      <img src={booking.carDetails.image} alt={booking.carDetails.name} className="w-full h-full object-cover" />
+                      <img src={booking.carDetails.image} alt={booking.carDetails.name} className="w-full h-full object-contain bg-gray-100" />
                     ) : (
                       <FiTruck className="text-gray-500" />
                     )}

@@ -207,7 +207,7 @@ const ManagerDashboard = () => {
                 >
                   <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center overflow-hidden">
                     {car.images?.[0] ? (
-                      <img src={car.images[0]} alt={car.name} className="w-full h-full object-cover" />
+                      <img src={car.images[0]} alt={car.name} className="w-full h-full object-contain bg-gray-100" />
                     ) : (
                       <FiTruck className="text-gray-500" />
                     )}
@@ -259,7 +259,7 @@ const ManagerDashboard = () => {
                 >
                   <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center overflow-hidden">
                     {booking.carDetails?.image ? (
-                      <img src={booking.carDetails.image} alt={booking.carDetails.name} className="w-full h-full object-cover" />
+                      <img src={booking.carDetails.image} alt={booking.carDetails.name} className="w-full h-full object-contain bg-gray-100" />
                     ) : (
                       <FiTruck className="text-gray-500" />
                     )}

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { FiStar, FiCalendar, FiClock, FiCheck, FiUsers, FiZap, FiSettings, FiAlertCircle, FiInfo } from 'react-icons/fi';
+import { FiStar, FiCalendar, FiClock, FiCheck, FiUsers, FiZap, FiSettings, FiAlertCircle, FiInfo, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { 
   calculateDurationHours, 
   calculateBookingCost, 
@@ -40,6 +40,38 @@ const CarDetails = () => {
     toDate: []
   });
   const [selectingFor, setSelectingFor] = useState(null); // 'from' or 'to'
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const autoScrollRef = useRef(null);
+
+  const carImages = car ? (car.images?.length > 0 ? car.images : car.image ? [car.image] : []) : [];
+
+  const goToNextImage = useCallback(() => {
+    if (carImages.length <= 1) return;
+    setCurrentImageIndex(prev => (prev + 1) % carImages.length);
+  }, [carImages.length]);
+
+  const goToPrevImage = useCallback(() => {
+    if (carImages.length <= 1) return;
+    setCurrentImageIndex(prev => (prev - 1 + carImages.length) % carImages.length);
+  }, [carImages.length]);
+
+  useEffect(() => {
+    if (carImages.length <= 1) return;
+    autoScrollRef.current = setInterval(goToNextImage, 3000);
+    return () => clearInterval(autoScrollRef.current);
+  }, [carImages.length, goToNextImage]);
+
+  const handleManualNav = (direction) => {
+    clearInterval(autoScrollRef.current);
+    direction === 'next' ? goToNextImage() : goToPrevImage();
+    autoScrollRef.current = setInterval(goToNextImage, 3000);
+  };
+
+  const handleDotClick = (index) => {
+    clearInterval(autoScrollRef.current);
+    setCurrentImageIndex(index);
+    autoScrollRef.current = setInterval(goToNextImage, 3000);
+  };
 
   useEffect(() => {
     // Check if user is logged in
@@ -306,12 +338,48 @@ const CarDetails = () => {
           <div className="lg:col-span-2 space-y-6">
             {/* Car Image */}
             <Card className="overflow-hidden border-0 shadow-soft p-0">
-              {car.images?.[0] || car.image ? (
-                <img
-                  src={car.images?.[0] || car.image}
-                  alt={car.name}
-                  className="w-full h-48 sm:h-64 md:h-96 object-cover"
-                />
+              {carImages.length > 0 ? (
+                <div className="relative group">
+                  <div className="overflow-hidden bg-gray-900">
+                    <img
+                      src={carImages[currentImageIndex]}
+                      alt={`${car.name} - ${currentImageIndex + 1}`}
+                      className="w-full h-48 sm:h-64 md:h-96 object-contain transition-opacity duration-500"
+                    />
+                  </div>
+                  {carImages.length > 1 && (
+                    <>
+                      <button
+                        onClick={() => handleManualNav('prev')}
+                        className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <FiChevronLeft size={24} />
+                      </button>
+                      <button
+                        onClick={() => handleManualNav('next')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <FiChevronRight size={24} />
+                      </button>
+                      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
+                        {carImages.map((_, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => handleDotClick(idx)}
+                            className={`w-2.5 h-2.5 rounded-full transition-all ${
+                              idx === currentImageIndex
+                                ? 'bg-white scale-110 shadow-md'
+                                : 'bg-white/50 hover:bg-white/75'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="absolute top-3 right-3 bg-black/50 text-white text-xs px-2 py-1 rounded-full">
+                        {currentImageIndex + 1} / {carImages.length}
+                      </div>
+                    </>
+                  )}
+                </div>
               ) : (
                 <div className="w-full h-48 sm:h-64 md:h-96 bg-gray-200 flex items-center justify-center">
                   <span className="text-gray-400 text-lg">No image available</span>
