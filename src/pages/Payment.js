@@ -12,7 +12,7 @@ import { getUserById } from '../firebase/users';
 const Payment = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, userProfile } = useAuth();
+  const { user, userProfile, refreshUserProfile } = useAuth();
   const [bookingData, setBookingData] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('phonepe');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -64,22 +64,26 @@ const Payment = () => {
            userDocuments?.['aadhar-front']?.verified;
   };
 
+  // Merge profile from fetched data and AuthContext (userProfile may have fresher data)
+  const effectiveProfile = userProfileData || userProfile;
+
   // Check if required profile fields are filled
   const hasRequiredProfileFields = () => {
-    if (!userProfileData) return false;
-    return userProfileData.displayName &&
-           userProfileData.phone &&
-           userProfileData.aadharNumber &&
-           userProfileData.address;
+    if (!effectiveProfile) return false;
+    const name = effectiveProfile.displayName || effectiveProfile.name;
+    return name &&
+           effectiveProfile.phone &&
+           effectiveProfile.aadharNumber &&
+           effectiveProfile.address;
   };
 
   // Get missing profile fields
   const getMissingProfileFields = () => {
     const missing = [];
-    if (!userProfileData?.displayName) missing.push('Full Name');
-    if (!userProfileData?.phone) missing.push('Phone Number');
-    if (!userProfileData?.aadharNumber) missing.push('Aadhar Number');
-    if (!userProfileData?.address) missing.push('Address');
+    if (!effectiveProfile?.displayName && !effectiveProfile?.name) missing.push('Full Name');
+    if (!effectiveProfile?.phone) missing.push('Phone Number');
+    if (!effectiveProfile?.aadharNumber) missing.push('Aadhar Number');
+    if (!effectiveProfile?.address) missing.push('Address');
     return missing;
   };
 
@@ -89,22 +93,25 @@ const Payment = () => {
       return;
     }
 
-    // Check if required profile fields are filled
-    if (!hasRequiredProfileFields()) {
-      const missingFields = getMissingProfileFields();
-      setConfirmDialog({
-        isOpen: true,
-        title: 'Profile Information Required',
-        message: `Please complete your profile with the following required fields: ${missingFields.join(', ')}. Would you like to go to your profile to update them now?`,
-        type: 'warning',
-        confirmText: 'Go to Profile',
-        cancelText: 'Cancel',
-        onConfirm: () => {
-          navigate('/profile');
-        }
-      });
-      return;
+    // Fetch latest profile from Firestore (in case user updated in another tab)
+    let freshProfile = userProfileData || userProfile || {};
+    try {
+      await refreshUserProfile?.();
+      const result = await getUserById(user.uid);
+      if (result.user) {
+        freshProfile = result.user;
+        setUserProfileData(result.user);
+      }
+    } catch (e) {
+      // Continue with existing data
     }
+
+    // When documents are uploaded, allow booking with available profile data.
+    // Only require profile when documents are not uploaded (handled earlier).
+    const name = freshProfile?.displayName || freshProfile?.name || user?.displayName || user?.email?.split('@')[0] || 'Customer';
+    const phone = freshProfile?.phone || user?.phoneNumber || '';
+    const aadharNumber = freshProfile?.aadharNumber || '';
+    const address = freshProfile?.address || '';
 
     // Check if documents are uploaded
     if (!hasAllDocuments()) {
@@ -177,13 +184,13 @@ const Payment = () => {
           image: car.images?.[0] || car.image || ''
         },
         customerDetails: {
-          name: userProfile?.displayName || userProfileData?.displayName || user.displayName || user.email?.split('@')[0] || 'Customer',
+          name: name,
           email: user.email || '',
-          phone: userProfile?.phone || userProfileData?.phone || '',
-          aadharNumber: userProfile?.aadharNumber || userProfileData?.aadharNumber || '',
-          alternatePhone: userProfile?.alternatePhone || userProfileData?.alternatePhone || '',
-          whatsappNumber: userProfile?.whatsappNumber || userProfileData?.whatsappNumber || '',
-          address: userProfile?.address || userProfileData?.address || ''
+          phone: phone,
+          aadharNumber: aadharNumber,
+          alternatePhone: freshProfile?.alternatePhone || '',
+          whatsappNumber: freshProfile?.whatsappNumber || '',
+          address: address
         },
         termsAgreed: true,
         signature: {
@@ -524,20 +531,18 @@ const Payment = () => {
                 size="lg"
                 onClick={handlePayment}
                 isLoading={isProcessing}
-                disabled={isProcessing || !hasAllDocuments() || !hasRequiredProfileFields() || !termsAgreed || !signature}
+                disabled={isProcessing || !hasAllDocuments() || !termsAgreed || !signature}
                 className="gradient-primary text-white shadow-soft mb-3 sm:mb-4 text-sm sm:text-base"
               >
                 {isProcessing 
                   ? 'Processing...' 
-                  : !hasRequiredProfileFields()
-                    ? 'Complete Profile First'
-                    : !hasAllDocuments()
-                      ? 'Upload Documents First'
-                      : !termsAgreed
-                        ? 'Agree to Terms'
-                        : !signature
-                          ? 'Provide Signature'
-                          : `Reserve ₹${finalTotal.toFixed(2)}`}
+                  : !hasAllDocuments()
+                    ? 'Upload Documents First'
+                    : !termsAgreed
+                      ? 'Agree to Terms'
+                      : !signature
+                        ? 'Provide Signature'
+                        : `Reserve ₹${finalTotal.toFixed(2)}`}
               </Button>
 
               <div className="p-4 bg-green-50 border border-green-200 rounded-xl">
