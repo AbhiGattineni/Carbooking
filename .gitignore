@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+/functions/node_modules
 /.pnp
 .pnp.js
 
@@ -11,13 +12,19 @@
 # production
 /build
 
-# misc
+# misc (nul = Windows reserved device name, ignore if accidentally created)
+/nul
 .env
-.DS_Store
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+.DS_Store
+
+# Firebase Functions (local config / secrets)
+/functions/.env
+/functions/.env.local
+/functions/.runtimeconfig.json
 
 npm-debug.log*
 yarn-debug.log*
