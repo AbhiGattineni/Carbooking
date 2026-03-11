@@ -6,14 +6,17 @@ import { Button } from './common';
 const SignaturePad = ({ onSave, onClear, initialSignature = null, disabled = false }) => {
   const sigPadRef = useRef(null);
   const [isEmpty, setIsEmpty] = useState(true);
+  const [hasSigned, setHasSigned] = useState(!!initialSignature);
+  const [showCanvas, setShowCanvas] = useState(!initialSignature);
 
   const handleClear = () => {
     if (sigPadRef.current) {
       sigPadRef.current.clear();
-      setIsEmpty(true);
-      if (onClear) {
-        onClear();
-      }
+    }
+    setIsEmpty(true);
+    setShowCanvas(true);
+    if (onClear) {
+      onClear();
     }
   };
 
@@ -34,7 +37,7 @@ const SignaturePad = ({ onSave, onClear, initialSignature = null, disabled = fal
   const handleEnd = () => {
     if (sigPadRef.current && !sigPadRef.current.isEmpty()) {
       setIsEmpty(false);
-      // Auto-save on end
+      setHasSigned(true);
       const dataURL = sigPadRef.current.toDataURL('image/png');
       if (onSave) {
         onSave(dataURL);
@@ -45,7 +48,7 @@ const SignaturePad = ({ onSave, onClear, initialSignature = null, disabled = fal
   return (
     <div className="w-full">
       <div className="border-2 border-gray-300 rounded-lg bg-white p-2" style={{ position: 'relative' }}>
-        {initialSignature ? (
+        {initialSignature && !showCanvas ? (
           <div className="relative">
             <img
               src={initialSignature}
@@ -77,16 +80,15 @@ const SignaturePad = ({ onSave, onClear, initialSignature = null, disabled = fal
               backgroundColor="#ffffff"
               penColor="#000000"
             />
-            {!disabled && (
+            {!disabled && !isEmpty && (
               <div className="flex gap-2 mt-2">
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handleClear}
-                  disabled={isEmpty}
                 >
                   <FiRotateCcw className="mr-1" />
-                  Clear
+                  {hasSigned ? 'Re-sign' : 'Clear'}
                 </Button>
               </div>
             )}
@@ -96,7 +98,7 @@ const SignaturePad = ({ onSave, onClear, initialSignature = null, disabled = fal
       <p className="mt-2 text-xs text-gray-500">
         {disabled 
           ? 'Signature captured' 
-          : initialSignature 
+          : (initialSignature && !showCanvas)
             ? 'Click "Re-sign" to change your signature' 
             : 'Please sign above using your mouse or touch screen'}
       </p>
