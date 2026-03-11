@@ -1,9 +1,11 @@
-const functions = require('firebase-functions');
+const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const { Resend } = require('resend');
 
 admin.initializeApp();
 
+const resendApiKey = defineSecret('RESEND_API_KEY');
 const SENDER_EMAIL = 'anddhensoftware@gmail.com';
 const SENDER_NAME = 'Car Booking';
 
@@ -60,9 +62,8 @@ function formatBookingForEmail(booking) {
 /**
  * Send email via Resend
  */
-async function sendEmail({ to, subject, html }) {
+async function sendEmail({ to, subject, html }, apiKey) {
   if (!to || !subject || !html) return { error: 'Missing required fields' };
-  const apiKey = functions.config().resend?.key || process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.warn('RESEND_API_KEY not configured - skipping email');
     return { skipped: true };
@@ -98,7 +99,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
   `;
 
   const templates = {
-    // Customer: New reservation submitted
     customer_new: {
       subject: `Reservation Submitted - ${bookingNumber}`,
       html: `
@@ -109,7 +109,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
         <p>— ${companyName}</p>
       `
     },
-    // Customer: Reservation confirmed
     customer_confirmed: {
       subject: `Reservation Confirmed - ${bookingNumber}`,
       html: `
@@ -120,7 +119,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
         <p>— ${companyName}</p>
       `
     },
-    // Customer: Reservation cancelled
     customer_cancelled: {
       subject: `Reservation Cancelled - ${bookingNumber}`,
       html: `
@@ -131,7 +129,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
         <p>— ${companyName}</p>
       `
     },
-    // Customer: Reservation completed
     customer_completed: {
       subject: `Trip Completed - ${bookingNumber}`,
       html: `
@@ -141,7 +138,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
         <p>— ${companyName}</p>
       `
     },
-    // Customer: Reservation updated (by admin/manager)
     customer_updated: {
       subject: `Reservation Updated - ${bookingNumber}`,
       html: `
@@ -152,7 +148,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
         <p>— ${companyName}</p>
       `
     },
-    // Manager: New reservation
     manager_new: {
       subject: `New Reservation Pending - ${bookingNumber}`,
       html: `
@@ -163,7 +158,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
         <p>— ${companyName}</p>
       `
     },
-    // Manager: Reservation confirmed
     manager_confirmed: {
       subject: `Reservation Confirmed - ${bookingNumber}`,
       html: `
@@ -173,7 +167,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
         <p>— ${companyName}</p>
       `
     },
-    // Manager: Reservation cancelled
     manager_cancelled: {
       subject: `Reservation Cancelled - ${bookingNumber}`,
       html: `
@@ -184,7 +177,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
         <p>— ${companyName}</p>
       `
     },
-    // Manager: Reservation completed
     manager_completed: {
       subject: `Trip Completed - ${bookingNumber}`,
       html: `
@@ -194,7 +186,6 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
         <p>— ${companyName}</p>
       `
     },
-    // Manager: Reservation updated
     manager_updated: {
       subject: `Reservation Updated - ${bookingNumber}`,
       html: `
@@ -212,9 +203,18 @@ function getEmailTemplate(type, { booking, company, change, previousStatus }) {
 /**
  * On reservation created - send to customer and managers
  */
-exports.onBookingCreated = functions.firestore
-  .document('bookings/{bookingId}')
-  .onCreate(async (snap, context) => {
+exports.onBookingCreated = onDocumentCreated(
+  {
+    document: 'bookings/{bookingId}',
+    secrets: [resendApiKey]
+  },
+  async (event) => {
+    const apiKey = resendApiKey.value();
+    const snap = event.data;
+    const bookingId = event.params.bookingId;
+
+    console.log('[onBookingCreated] Triggered for booking:', bookingId);
+
     const booking = { id: snap.id, ...snap.data() };
     const company = await getCompany(booking.companyId);
     const managerEmails = await getManagerEmails(booking.companyId);
@@ -224,23 +224,33 @@ exports.onBookingCreated = functions.firestore
 
     if (customerEmail) {
       const t = getEmailTemplate('customer_new', { booking, company });
-      if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }));
+      if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }, apiKey));
     }
 
     managerEmails.forEach(email => {
       const t = getEmailTemplate('manager_new', { booking, company });
-      if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }));
+      if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }, apiKey));
     });
 
     await Promise.allSettled(promises);
-  });
+  }
+);
 
 /**
  * On reservation updated - send to customer and managers
  */
-exports.onBookingUpdated = functions.firestore
-  .document('bookings/{bookingId}')
-  .onUpdate(async (change, context) => {
+exports.onBookingUpdated = onDocumentUpdated(
+  {
+    document: 'bookings/{bookingId}',
+    secrets: [resendApiKey]
+  },
+  async (event) => {
+    const apiKey = resendApiKey.value();
+    const change = event.data;
+    const bookingId = event.params.bookingId;
+
+    console.log('[onBookingUpdated] Triggered for booking:', bookingId);
+
     const before = change.before.data();
     const after = change.after.data();
     const booking = { id: change.after.id, ...after };
@@ -256,42 +266,42 @@ exports.onBookingUpdated = functions.firestore
       if (after.status === 'confirmed') {
         if (customerEmail) {
           const t = getEmailTemplate('customer_confirmed', { booking, company });
-          if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }));
+          if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }, apiKey));
         }
         managerEmails.forEach(email => {
           const t = getEmailTemplate('manager_confirmed', { booking, company });
-          if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }));
+          if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }, apiKey));
         });
       } else if (after.status === 'cancelled') {
         if (customerEmail) {
           const t = getEmailTemplate('customer_cancelled', { booking, company });
-          if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }));
+          if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }, apiKey));
         }
         managerEmails.forEach(email => {
           const t = getEmailTemplate('manager_cancelled', { booking, company });
-          if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }));
+          if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }, apiKey));
         });
       } else if (after.status === 'completed') {
         if (customerEmail) {
           const t = getEmailTemplate('customer_completed', { booking, company });
-          if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }));
+          if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }, apiKey));
         }
         managerEmails.forEach(email => {
           const t = getEmailTemplate('manager_completed', { booking, company });
-          if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }));
+          if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }, apiKey));
         });
       }
     } else {
-      // Other fields updated (e.g. dates, car) - notify both
       if (customerEmail) {
         const t = getEmailTemplate('customer_updated', { booking, company, previousStatus: before.status });
-        if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }));
+        if (t) promises.push(sendEmail({ to: customerEmail, subject: t.subject, html: t.html }, apiKey));
       }
       managerEmails.forEach(email => {
         const t = getEmailTemplate('manager_updated', { booking, company });
-        if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }));
+        if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }, apiKey));
       });
     }
 
     await Promise.allSettled(promises);
-  });
+  }
+);
