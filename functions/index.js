@@ -63,7 +63,20 @@ function formatBookingForEmail(booking) {
  * Send email via Resend
  */
 async function sendEmail({ to, subject, html }, apiKey) {
-  if (!to || !subject || !html) return { error: 'Missing required fields' };
+  const from = `${SENDER_NAME} <${SENDER_EMAIL}>`;
+  const toList = Array.isArray(to) ? to : [to];
+
+  console.log('[sendEmail] Attempting send:', {
+    to: toList,
+    from,
+    subject,
+    bodyPreview: html ? html.substring(0, 100) + (html.length > 100 ? '...' : '') : '(empty)'
+  });
+
+  if (!to || !subject || !html) {
+    console.warn('[sendEmail] Missing required fields:', { to, hasSubject: !!subject, hasHtml: !!html });
+    return { error: 'Missing required fields' };
+  }
   if (!apiKey) {
     console.warn('RESEND_API_KEY not configured - skipping email');
     return { skipped: true };
@@ -71,14 +84,19 @@ async function sendEmail({ to, subject, html }, apiKey) {
   try {
     const resend = new Resend(apiKey);
     const { data, error } = await resend.emails.send({
-      from: `${SENDER_NAME} <${SENDER_EMAIL}>`,
-      to: Array.isArray(to) ? to : [to],
+      from,
+      to: toList,
       subject,
       html
     });
-    return error ? { error: error.message } : { success: true, id: data?.id };
+    if (error) {
+      console.error('[sendEmail] Resend API error:', { to: toList, subject, error: error.message });
+      return { error: error.message };
+    }
+    console.log('[sendEmail] Sent successfully:', { to: toList, subject, id: data?.id });
+    return { success: true, id: data?.id };
   } catch (err) {
-    console.error('Resend error:', err);
+    console.error('[sendEmail] Resend exception:', err);
     return { error: err.message };
   }
 }
@@ -220,6 +238,12 @@ exports.onBookingCreated = onDocumentCreated(
     const managerEmails = await getManagerEmails(booking.companyId);
     const customerEmail = booking.customerDetails?.email;
 
+    console.log('[onBookingCreated] Email context:', {
+      customerEmail: customerEmail || '(missing)',
+      managerEmails,
+      companyName: company?.name
+    });
+
     const promises = [];
 
     if (customerEmail) {
@@ -232,7 +256,15 @@ exports.onBookingCreated = onDocumentCreated(
       if (t) promises.push(sendEmail({ to: email, subject: t.subject, html: t.html }, apiKey));
     });
 
-    await Promise.allSettled(promises);
+    console.log('[onBookingCreated] Sending', promises.length, 'email(s)');
+    const results = await Promise.allSettled(promises);
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled' && r.value?.error) {
+        console.error('[onBookingCreated] Email', i + 1, 'failed:', r.value.error);
+      } else if (r.status === 'rejected') {
+        console.error('[onBookingCreated] Email', i + 1, 'rejected:', r.reason);
+      }
+    });
   }
 );
 
@@ -259,6 +291,15 @@ exports.onBookingUpdated = onDocumentUpdated(
     const company = await getCompany(booking.companyId);
     const managerEmails = await getManagerEmails(booking.companyId);
     const customerEmail = booking.customerDetails?.email;
+
+    console.log('[onBookingUpdated] Email context:', {
+      beforeStatus: before.status,
+      afterStatus: after.status,
+      statusChanged,
+      customerEmail: customerEmail || '(missing)',
+      managerEmails,
+      companyName: company?.name
+    });
 
     const promises = [];
 
@@ -302,6 +343,14 @@ exports.onBookingUpdated = onDocumentUpdated(
       });
     }
 
-    await Promise.allSettled(promises);
+    console.log('[onBookingUpdated] Sending', promises.length, 'email(s)');
+    const results = await Promise.allSettled(promises);
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled' && r.value?.error) {
+        console.error('[onBookingUpdated] Email', i + 1, 'failed:', r.value.error);
+      } else if (r.status === 'rejected') {
+        console.error('[onBookingUpdated] Email', i + 1, 'rejected:', r.reason);
+      }
+    });
   }
 );

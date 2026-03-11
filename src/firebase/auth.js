@@ -9,6 +9,18 @@ import {
 } from 'firebase/auth';
 import { auth } from './config';
 
+// Recover from corrupted auth state (e.g. JWT payload decode errors in IndexedDB)
+if (typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (event) => {
+    const msg = event?.reason?.message || String(event.reason);
+    if (msg && msg.includes('payload')) {
+      console.warn('Auth token error detected, signing out to recover:', msg);
+      signOut(auth).catch(() => {});
+      event.preventDefault();
+    }
+  });
+}
+
 // Sign up with email and password
 export const signUp = async (email, password, displayName) => {
   try {

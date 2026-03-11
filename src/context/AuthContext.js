@@ -20,33 +20,42 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChange(async (authUser) => {
-      if (authUser) {
-        setUser(authUser);
-        
-        // Create or update user in Firestore
-        await createOrUpdateUser(authUser.uid, {
-          email: authUser.email,
-          displayName: authUser.displayName || authUser.email?.split('@')[0],
-          photoURL: authUser.photoURL,
-          provider: authUser.providerData?.[0]?.providerId || 'email'
-        });
-        
-        // Fetch full user profile
-        const profileResult = await getUserById(authUser.uid);
-        if (profileResult.user) {
-          setUserProfile(profileResult.user);
-          setRole(profileResult.user.role || 'user');
+      try {
+        if (authUser) {
+          setUser(authUser);
+
+          // Create or update user in Firestore
+          await createOrUpdateUser(authUser.uid, {
+            email: authUser.email,
+            displayName: authUser.displayName || authUser.email?.split('@')[0],
+            photoURL: authUser.photoURL,
+            provider: authUser.providerData?.[0]?.providerId || 'email'
+          });
+
+          // Fetch full user profile
+          const profileResult = await getUserById(authUser.uid);
+          if (profileResult.user) {
+            setUserProfile(profileResult.user);
+            setRole(profileResult.user.role || 'user');
+          } else {
+            // Determine role for new user
+            const userRole = await determineUserRole(authUser);
+            setRole(userRole);
+          }
         } else {
-          // Determine role for new user
-          const userRole = await determineUserRole(authUser);
-          setRole(userRole);
+          setUser(null);
+          setUserProfile(null);
+          setRole(null);
         }
-      } else {
+      } catch (err) {
+        console.error('Auth state handler error:', err);
+        // Recover from corrupted auth state (e.g. payload decode errors)
         setUser(null);
         setUserProfile(null);
         setRole(null);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => unsubscribe();
