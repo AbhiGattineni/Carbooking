@@ -132,7 +132,7 @@ const CompanySelectModal = ({ companies, isOpen, onClose, onSelect }) => {
                       </div>
                       
                       {company.description && (
-                        <p className="text-sm text-gray-600 mt-1 line-clamp-2">
+                        <p className="text-sm text-gray-600 mt-1 line-clamp-2 whitespace-pre-wrap">
                           {company.description}
                         </p>
                       )}

@@ -406,7 +406,7 @@ const CarDetails = () => {
                   )}
                 </div>
 
-                <p className="text-sm sm:text-base text-gray-700 leading-relaxed mb-4 sm:mb-6">{car.description}</p>
+                <p className="text-sm sm:text-base text-gray-700 leading-relaxed mb-4 sm:mb-6 whitespace-pre-wrap">{car.description}</p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-6 pb-4 sm:pb-6 border-b border-gray-200">
                   <div className="text-center p-4 bg-gray-50 rounded-xl">
